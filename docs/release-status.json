@@ -1,10 +1,18 @@
 {
   "baseline": "1.1.1",
-  "latest": "1.1.1",
+  "latest": "1.1.2",
   "download": "https://github.com/WebNovelStudio/webnovelstudio.github.io/releases/download/v1.1.1/WebNovelStudio.1.1.1.zip",
   "sha256": "d1d5b200ad72f94fd03fa503c5112f613c7d8030c666a527079f4652b6802b51",
   "bytes": 618789598,
   "releases": [
+    {
+      "version": "1.1.2",
+      "changes": [
+        "MOD API v2를 추가했습니다. 웹소설 검색 0.7.8이 뷰어에 표시되며 TXT 다운로드는 별도 창에서 진행됩니다.",
+        "웹소설 검색에서 키보드와 한글 조합 입력을 지원하고, 검색칸과 웹 화면의 우클릭 메뉴를 한국어로 표시합니다.",
+        "반하소설 원문의 뒤집힌 문단과 신고 버튼 문구를 바로잡았습니다. 개별 TXT와 합본은 UTF-8 BOM으로 저장합니다."
+      ]
+    },
     {
       "version": "1.1.1",
       "changes": [
