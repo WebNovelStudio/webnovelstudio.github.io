@@ -7,7 +7,9 @@ Windows x64에서 TXT·EPUB·PDF를 읽고 텍스트를 정리하는 무료 프�
 - [공개 릴리즈와 패치](https://github.com/WebNovelStudio/webnovelstudio.github.io/releases)
 - [방명록 관리 한국어 안내](https://webnovelstudio.github.io/manage/)
 
-`WebNovelStudio.1.1.1.zip` 전체를 압축 해제한 뒤 `WebNovelStudio` 폴더의 `WebNovelStudio.exe`를 직접 실행하세요. 실행에 필요한 Python 런타임이 동봉되어 있습니다.
+`WebNovelStudio.1.1.1.zip` 전체를 문서처럼 현재 계정에서 파일을 만들 수 있는 위치에 푸세요. `WebNovelStudio` 폴더의 `WebNovelStudio.exe`를 실행하면 됩니다. 실행에 필요한 Python 런타임이 동봉되어 있습니다.
+
+재발행 1.1.1에서 **도움말 → 업데이트 확인**으로 [1.1.2 패치](https://github.com/WebNovelStudio/webnovelstudio.github.io/releases/tag/v1.1.2)를 설치합니다. 프로그램의 메뉴얼에는 공식 MOD 4종 사용 설명서가 있습니다.
 
 재발행 0.8.1부터 1.0.5까지는 **도움말 → 업데이트 확인**에서 재발행 1.1.1을 설치할 수 있습니다.
 
