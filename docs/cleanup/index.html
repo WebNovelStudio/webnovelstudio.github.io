@@ -11,21 +11,41 @@
   <link rel="canonical" href="https://webnovelstudio.github.io/cleanup/">
   <link rel="icon" href="../assets/brand/wns-64.png" type="image/png">
   <link rel="apple-touch-icon" href="../assets/brand/wns-192.png">
-  <link rel="stylesheet" href="../styles.css">
-  <link rel="stylesheet" href="style.css?v=preview-1">
-  <script type="module" src="app-preview.js"></script>
+  <link rel="stylesheet" href="../site-redesign.css">
+  <link rel="stylesheet" href="tool-redesign.css">
+  <script type="module" src="../site-nav.js"></script>
+  <script type="module" src="app-studio112.js"></script>
 </head>
-<body>
+<body class="tool-page">
   <a class="skip" href="#main">본문으로 이동</a>
-  <header class="site-header cleanup-header">
-    <a class="brand" href="../"><img class="brand-icon" src="../assets/brand/wns-64.webp" width="34" height="34" alt=""><span>WebNovel<span class="muted">Studio</span></span></a>
-    <a class="cleanup-home" href="../">홈페이지</a>
-  </header>
-  <main id="main" class="cleanup-main">
-    <h1>마법의 글 정리</h1>
-    <p class="cleanup-intro">TXT 파일을 선택하고 원하는 정리 옵션을 체크하세요. 파일은 브라우저 안에서만 처리됩니다.</p>
-
-    <section class="cleanup-panel" aria-label="TXT 글 정리">
+<header class="site-header" id="site-header">
+  <div class="header-inner">
+    <a class="brand" href="../" aria-label="WebNovelStudio 홈">
+      <img class="brand-icon" src="../assets/brand/wns-64.webp" width="34" height="34" alt="">
+      <span>WebNovel<span class="brand-secondary">Studio</span></span>
+    </a>
+    <button class="menu-toggle" type="button" aria-controls="site-navigation" aria-expanded="false" hidden><span class="menu-icon" aria-hidden="true"></span><span>메뉴</span></button>
+    <nav class="site-nav" id="site-navigation" aria-label="주 메뉴">
+      <a class="nav-home" href="../">홈</a>
+      <a class="nav-tool" href="../cleanup/" aria-current="page">마법의 글 정리</a>
+      <a class="nav-extra" href="../#features">기능 둘러보기</a>
+      <a class="nav-extra" href="../#start">시작하기</a>
+      <a class="nav-extra" href="../#history">업데이트</a>
+      <a class="nav-extra nav-releases" href="https://github.com/WebNovelStudio/webnovelstudio.github.io/releases" target="_blank" rel="noopener noreferrer">전체 릴리즈 <span aria-hidden="true">↗</span></a>
+      <a class="nav-download" href="../#download">다운로드 <span aria-hidden="true">↓</span></a>
+    </nav>
+  </div>
+</header>
+  <main id="main" class="tool-main">
+    <div class="tool-intro">
+      <a class="inline-link" href="../">홈페이지 <span aria-hidden="true">/</span> 웹 도구</a>
+      <h1>마법의 글 정리</h1>
+      <p>TXT의 인용부호, 줄바꿈과 공백을 정리하고 전후 결과를 비교하세요.</p>
+      <p class="local-processing"><strong>브라우저 안에서만 처리</strong> · 선택한 파일과 정리 결과를 서버에 전송하거나 저장하지 않습니다. 다른 페이지로 이동하면 선택과 결과가 해제됩니다.</p>
+    </div>
+    <div class="tool-workspace">
+     <section class="cleanup-panel" aria-labelledby="tool-settings">
+      <h2 id="tool-settings">파일 및 정리 옵션</h2>
       <form id="cleanup-form" autocomplete="off">
         <label class="file-label" for="source-file">원본 TXT</label>
         <div class="file-picker">
@@ -52,8 +72,16 @@
         </div>
       </form>
       <p id="cleanup-status" class="cleanup-status" role="status" aria-atomic="true"></p>
+
+      <noscript><p>글 정리를 사용하려면 브라우저에서 자바스크립트를 켜 주세요.</p></noscript>
+     </section>
+     <section class="result-panel" aria-labelledby="preview-title">
+      <h2 id="preview-title">정리 전후 미리보기</h2>
+      <div id="preview-placeholder" class="preview-placeholder">
+       <div class="preview-placeholder-grid"><span>원문</span><span>정리 결과</span></div>
+       <p>TXT를 선택하고 적용하면 이곳에서 바뀐 부분을 확인할 수 있습니다.</p>
+      </div>
       <section id="cleanup-preview" class="cleanup-preview" aria-labelledby="preview-title" hidden>
-        <h2 id="preview-title">정리 전후 미리보기</h2>
         <p id="preview-location" class="preview-location" aria-live="polite"></p>
         <div class="preview-grid">
           <div class="preview-pane preview-before">
@@ -71,8 +99,9 @@
         </div>
       </section>
       <a id="download" class="cleanup-download" hidden>정리된 TXT 다운로드 <span aria-hidden="true">↓</span></a>
-      <noscript><p>글 정리를 사용하려면 브라우저에서 자바스크립트를 켜 주세요.</p></noscript>
-    </section>
+
+     </section>
+    </div>
+    <footer class="tool-footer"><span>마법의 글 정리 · 데스크톱 1.1.2 정리 규칙</span><a class="inline-link" href="../">홈페이지로 돌아가기</a></footer>
   </main>
-</body>
-</html>
+</body></html>
