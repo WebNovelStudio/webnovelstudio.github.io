@@ -13,8 +13,10 @@
   <link rel="apple-touch-icon" href="../assets/brand/wns-192.png">
   <link rel="stylesheet" href="../site-redesign.css">
   <link rel="stylesheet" href="tool-redesign.css">
-  <script type="module" src="../site-nav.js"></script>
-  <script type="module" src="app-studio112.js"></script>
+  <link rel="stylesheet" href="../site-webtools088.css">
+  <link rel="stylesheet" href="tool-mobile088.css">
+  <script type="module" src="../site-nav-webtools088.js"></script>
+  <script type="module" src="app-mobile088.js"></script>
 </head>
 <body class="tool-page">
   <a class="skip" href="#main">본문으로 이동</a>
@@ -28,6 +30,7 @@
     <nav class="site-nav" id="site-navigation" aria-label="주 메뉴">
       <a class="nav-home" href="../">홈</a>
       <a class="nav-tool" href="../cleanup/" aria-current="page">마법의 글 정리</a>
+      <a class="nav-tool" href="../novel-search/">웹소설 검색기</a>
       <a class="nav-extra" href="../#features">기능 둘러보기</a>
       <a class="nav-extra" href="../#start">시작하기</a>
       <a class="nav-extra" href="../#history">업데이트</a>
@@ -83,12 +86,16 @@
       </div>
       <section id="cleanup-preview" class="cleanup-preview" aria-labelledby="preview-title" hidden>
         <p id="preview-location" class="preview-location" aria-live="polite"></p>
+        <div class="preview-tabs" id="preview-tabs" role="tablist" aria-label="정리 전후 비교" hidden>
+          <button id="preview-before-tab" role="tab" type="button" aria-controls="preview-before-panel" aria-selected="true">원문</button>
+          <button id="preview-after-tab" role="tab" type="button" aria-controls="preview-after-panel" aria-selected="false" tabindex="-1">정리 결과</button>
+        </div>
         <div class="preview-grid">
-          <div class="preview-pane preview-before">
+          <div class="preview-pane preview-before" id="preview-before-panel">
             <h3 id="preview-before-label">원문</h3>
             <pre id="preview-before" tabindex="0" aria-labelledby="preview-before-label"></pre>
           </div>
-          <div class="preview-pane preview-after">
+          <div class="preview-pane preview-after" id="preview-after-panel">
             <h3 id="preview-after-label">정리 결과</h3>
             <pre id="preview-after" tabindex="0" aria-labelledby="preview-after-label"></pre>
           </div>

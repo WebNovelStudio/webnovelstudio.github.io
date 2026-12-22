@@ -1,0 +1,372 @@
+import {catalog} from './catalog-088.js';
+
+const pageSize = 20;
+const byId = id => document.getElementById(id);
+const form = byId('search-form');
+const query = byId('search-query');
+const clearQuery = byId('clear-query');
+const queryStatus = byId('query-status');
+const kindFilter = byId('source-kind');
+const regionFilter = byId('source-region');
+const routeFilter = byId('source-route');
+const list = byId('source-list');
+const pages = byId('source-pages');
+const workspace = byId('source-workspace');
+const details = byId('source-details');
+const searchTab = byId('search-tab');
+const downloadsTab = byId('downloads-tab');
+const compact = matchMedia('(max-width: 950px)');
+const languageOrder = ['중어권', '베트남권', '일어권', '영어권', '한국어권'];
+const collator = new Intl.Collator('ko');
+
+const sites = catalog.sites.slice().sort((left, right) => {
+  const kindOrder = Number(left.kind !== 'official') - Number(right.kind !== 'official');
+  const language = regionOrder(left.region) - regionOrder(right.region);
+  return kindOrder || language || collator.compare(left.name, right.name) || collator.compare(left.id, right.id);
+});
+const searchLinkCount = sites.filter(site => Boolean(site.searchTemplate)).length;
+const downloadCount = sites.filter(site => site.capabilities.download).length;
+const regionNames = [...new Set(sites.map(site => site.region))].sort((a, b) => regionOrder(a) - regionOrder(b));
+
+let selectedId = sites[0]?.id ?? null;
+let page = 1;
+let searchTerm = '';
+let originalAddress = null;
+let submittedInput = '';
+
+function regionOrder(name) {
+  const index = languageOrder.indexOf(name);
+  return index < 0 ? languageOrder.length : index;
+}
+
+function kindLabel(site) {
+  return site.kind === 'official' ? '공식 연재처' : '미러';
+}
+
+function element(tag, className, text) {
+  const item = document.createElement(tag);
+  if (className) item.className = className;
+  if (text !== undefined) item.textContent = text;
+  return item;
+}
+
+function permittedAddress(value, site) {
+  try {
+    const address = new URL(value);
+    if (address.protocol !== 'https:' || address.username || address.password || address.port
+        || !site.hosts.includes(address.hostname)) return null;
+    return address.href;
+  } catch {
+    return null;
+  }
+}
+
+function searchAddress(site, term) {
+  if (!site.searchTemplate || !term) return null;
+  try {
+    return permittedAddress(site.searchTemplate.replaceAll('{query}', encodeURIComponent(term)), site);
+  } catch {
+    return null;
+  }
+}
+
+function sourceAction(site) {
+  if (originalAddress?.siteId === site.id) return {url: originalAddress.url, label: '원문 열기'};
+  const address = searchAddress(site, searchTerm);
+  if (address) return {url: address, label: '제목 검색'};
+  return {url: permittedAddress(site.home, site), label: '사이트 열기'};
+}
+
+function setLink(link, action, suffix = '') {
+  const arrow = element('span', '', '↗');
+  arrow.setAttribute('aria-hidden', 'true');
+  link.replaceChildren(document.createTextNode(action.label + suffix + ' '), arrow);
+  if (action.url) link.href = action.url;
+  else link.removeAttribute('href');
+  link.target = '_blank';
+  link.rel = 'noopener noreferrer';
+  link.referrerPolicy = 'no-referrer';
+}
+
+function matchingSites() {
+  if (originalAddress) return sites.filter(site => site.id === originalAddress.siteId);
+  return sites.filter(site => {
+    if (kindFilter.value !== 'all' && site.kind !== kindFilter.value) return false;
+    if (regionFilter.value !== 'all' && site.region !== regionFilter.value) return false;
+    if (routeFilter.value === 'search' && !site.searchTemplate) return false;
+    if (routeFilter.value === 'home' && site.searchTemplate) return false;
+    return true;
+  });
+}
+
+function showStatus(message, error = false) {
+  queryStatus.textContent = message;
+  queryStatus.classList.toggle('error', error);
+}
+
+function showList() {
+  workspace.dataset.view = 'list';
+}
+
+function showDetail(siteId, moveFocus = false) {
+  selectedId = siteId;
+  for (const button of list.querySelectorAll('.source-select')) {
+    button.setAttribute('aria-pressed', String(button.dataset.id === selectedId));
+  }
+  renderDetail();
+  if (compact.matches && moveFocus) {
+    workspace.dataset.view = 'detail';
+    byId('source-name').focus({preventScroll: true});
+    details.scrollIntoView({block: 'start'});
+  }
+}
+
+function cap(name, text, supported) {
+  const cell = byId(name);
+  cell.textContent = text;
+  cell.dataset.supported = String(Boolean(supported));
+}
+
+function renderDetail() {
+  const site = sites.find(entry => entry.id === selectedId);
+  details.hidden = !site;
+  if (!site) return;
+  byId('source-name').textContent = site.name;
+  byId('source-domain').textContent = site.id;
+  byId('source-kind-label').textContent = kindLabel(site);
+  byId('source-region-label').textContent = site.region;
+  const action = sourceAction(site);
+  const primaryLink = byId('source-primary');
+  const homeLink = byId('source-home');
+  setLink(primaryLink, action, action.label === '제목 검색' ? ' 열기' : '');
+  const home = permittedAddress(site.home, site);
+  setLink(homeLink, {url: home, label: '첫 화면 열기'});
+  homeLink.hidden = Boolean(action.url === home || !home);
+  if (originalAddress?.siteId === site.id) {
+    byId('source-link-hint').textContent = '입력한 등록 출처의 HTTPS 주소로 직접 이동합니다.';
+  } else if (site.searchTemplate && searchTerm) {
+    byId('source-link-hint').textContent = '현재 입력한 제목으로 해당 사이트의 검색 화면을 엽니다.';
+  } else if (site.searchTemplate) {
+    byId('source-link-hint').textContent = '제목을 입력하고 검색을 누르면 이 출처의 제목 검색 링크가 만들어집니다.';
+  } else {
+    byId('source-link-hint').textContent = '사이트에서 직접 작품 제목을 검색할 수 있습니다.';
+  }
+  cap('cap-link', site.searchTemplate ? '연결 지원' : '사이트 열기', Boolean(site.searchTemplate));
+  cap('cap-search', site.capabilities.search ? '지원' : '지원 확인 안 됨', site.capabilities.search);
+  cap('cap-preview', site.capabilities.chapters && site.capabilities.preview ? '지원' : '원문 사이트 이용', site.capabilities.chapters && site.capabilities.preview);
+  cap('cap-download', site.capabilities.download ? '지원' : '지원 없음', site.capabilities.download);
+  byId('source-availability').textContent = site.reason + ' · 확인일 ' + catalog.checked;
+}
+
+function createSourceRow(site) {
+  const row = element('li', 'source-row');
+  const select = element('button', 'source-select');
+  select.type = 'button';
+  select.dataset.id = site.id;
+  select.setAttribute('aria-pressed', String(site.id === selectedId));
+  select.append(element('strong', '', site.name), element('span', 'row-domain', site.id));
+  const labels = element('span', 'row-labels');
+  labels.append(element('span', '', kindLabel(site)), element('span', '', site.region));
+  select.append(labels);
+  select.addEventListener('click', () => showDetail(site.id, true));
+  const target = sourceAction(site);
+  const action = element('a', 'source-action');
+  setLink(action, target);
+  action.dataset.sourceId = site.id;
+  action.setAttribute('aria-label', site.name + ' ' + target.label);
+  row.append(select, action);
+  return row;
+}
+
+function drawPages(total) {
+  const pageCount = Math.max(1, Math.ceil(total / pageSize));
+  pages.replaceChildren();
+  pages.hidden = pageCount <= 1;
+  for (let number = 1; number <= pageCount; number++) {
+    const button = element('button', '', String(number));
+    button.type = 'button';
+    button.setAttribute('aria-label', number + '페이지');
+    if (number === page) button.setAttribute('aria-current', 'page');
+    button.addEventListener('click', () => {
+      page = number;
+      const filtered = matchingSites();
+      selectedId = filtered[(page - 1) * pageSize]?.id ?? null;
+      showList();
+      renderList();
+      byId('source-list-title').focus({preventScroll: true});
+      byId('source-list-panel').scrollIntoView({block: 'start'});
+    });
+    pages.append(button);
+  }
+}
+
+function renderList() {
+  const filtered = matchingSites();
+  const maxPage = Math.max(1, Math.ceil(filtered.length / pageSize));
+  page = Math.max(1, Math.min(page, maxPage));
+  const visible = filtered.slice((page - 1) * pageSize, page * pageSize);
+  if (!filtered.some(site => site.id === selectedId)) selectedId = visible[0]?.id ?? null;
+  const fragment = document.createDocumentFragment();
+  for (const site of visible) fragment.append(createSourceRow(site));
+  list.replaceChildren(fragment);
+  list.scrollTop = 0;
+  byId('source-empty').hidden = Boolean(filtered.length);
+  const linkCount = filtered.filter(site => Boolean(site.searchTemplate)).length;
+  byId('source-count').textContent = '등록 출처 ' + filtered.length + '곳 · 제목 검색 링크 ' + linkCount + '곳';
+  drawPages(filtered.length);
+  renderDetail();
+}
+
+function parseAddress(raw) {
+  const first = raw.split(/[/?#]/, 1)[0].toLowerCase();
+  const bareHost = sites.some(site => site.hosts.includes(first));
+  const explicitAddress = /^(?:[a-z][a-z0-9+.-]*:\/\/|https?:|javascript:|data:|file:|\/\/)/i.test(raw);
+  if (!explicitAddress && !bareHost) return {isAddress: false};
+  try {
+    const url = new URL(bareHost ? 'https://' + raw : raw);
+    const site = sites.find(item => item.id === url.hostname) ?? sites.find(item => item.hosts.includes(url.hostname));
+    const allowed = site && permittedAddress(url.href, site);
+    if (allowed) return {isAddress: true, siteId: site.id, url: allowed};
+  } catch {
+    // Invalid and unregistered addresses stay in the form without navigating.
+  }
+  return {isAddress: true, url: null};
+}
+
+function invalidateSearch() {
+  searchTerm = '';
+  originalAddress = null;
+  submittedInput = '';
+  page = 1;
+  showList();
+}
+
+function resetFilters() {
+  kindFilter.value = 'all';
+  regionFilter.value = 'all';
+  routeFilter.value = 'all';
+}
+
+function clearWorkspace() {
+  query.value = '';
+  clearQuery.hidden = true;
+  resetFilters();
+  invalidateSearch();
+  selectedId = sites[0]?.id ?? null;
+  showStatus('');
+  selectWorkspace('search', false);
+  renderList();
+}
+
+function selectWorkspace(view, focusTab = false) {
+  const searchSelected = view === 'search';
+  searchTab.setAttribute('aria-selected', String(searchSelected));
+  downloadsTab.setAttribute('aria-selected', String(!searchSelected));
+  searchTab.tabIndex = searchSelected ? 0 : -1;
+  downloadsTab.tabIndex = searchSelected ? -1 : 0;
+  byId('search-view').hidden = !searchSelected;
+  byId('downloads-view').hidden = searchSelected;
+  if (focusTab) (searchSelected ? searchTab : downloadsTab).focus();
+}
+
+for (const name of regionNames) {
+  const option = element('option', '', name);
+  option.value = name;
+  regionFilter.append(option);
+}
+byId('registry-summary').textContent = 'MOD ' + catalog.version + ' · 등록 출처 ' + sites.length + '곳 · 제목 검색 링크 ' + searchLinkCount + '곳';
+byId('download-source-count').textContent = '직접 저장 지원 출처 ' + downloadCount + '곳';
+
+form.addEventListener('submit', event => {
+  event.preventDefault();
+  const value = query.value.trim();
+  invalidateSearch();
+  if (!value) {
+    showStatus('작품 제목이나 등록된 원문 주소를 입력해 주세요.', true);
+    renderList();
+    return;
+  }
+  const address = parseAddress(value);
+  if (address.isAddress && !address.url) {
+    showStatus('등록 출처의 HTTPS 주소를 입력해 주세요.', true);
+    renderList();
+    return;
+  }
+  if (address.isAddress) {
+    resetFilters();
+    originalAddress = address;
+    selectedId = address.siteId;
+    submittedInput = value;
+    showStatus('등록 출처의 원문 주소를 확인했습니다. 링크를 열어 원문 사이트로 이동하세요.');
+    renderList();
+    showDetail(selectedId, true);
+    return;
+  }
+  try {
+    encodeURIComponent(value);
+  } catch {
+    showStatus('검색어에 올바른 글자를 입력해 주세요.', true);
+    renderList();
+    return;
+  }
+  searchTerm = value;
+  submittedInput = value;
+  showStatus(searchLinkCount + '곳의 제목 검색 링크가 준비됐습니다. 원하는 사이트의 링크를 열어 작품을 찾으세요.');
+  renderList();
+});
+
+query.addEventListener('input', () => {
+  clearQuery.hidden = !query.value;
+  if (submittedInput && query.value.trim() !== submittedInput) {
+    invalidateSearch();
+    renderList();
+  }
+  showStatus('');
+});
+clearQuery.addEventListener('click', () => {
+  query.value = '';
+  clearQuery.hidden = true;
+  invalidateSearch();
+  showStatus('');
+  renderList();
+  query.focus();
+});
+
+for (const control of [kindFilter, regionFilter, routeFilter]) {
+  control.addEventListener('change', () => {
+    page = 1;
+    if (originalAddress) {
+      originalAddress = null;
+      submittedInput = '';
+      showStatus('출처 필터가 변경되었습니다. 작품 주소로 이동하려면 검색을 다시 누르세요.');
+    }
+    showList();
+    renderList();
+  });
+}
+
+byId('back-to-sources').addEventListener('click', () => {
+  showList();
+  const selected = [...list.querySelectorAll('.source-select')].find(button => button.dataset.id === selectedId);
+  if (selected) {
+    selected.focus({preventScroll: true});
+    selected.scrollIntoView({block: 'nearest'});
+  } else byId('source-list-title').focus();
+});
+compact.addEventListener('change', () => { if (!compact.matches) showList(); });
+
+searchTab.addEventListener('click', () => selectWorkspace('search'));
+downloadsTab.addEventListener('click', () => selectWorkspace('downloads'));
+byId('return-search').addEventListener('click', () => selectWorkspace('search', true));
+for (const tab of [searchTab, downloadsTab]) {
+  tab.addEventListener('keydown', event => {
+    const destinations = {ArrowLeft: 'search', ArrowRight: 'downloads', Home: 'search', End: 'downloads'};
+    if (!Object.hasOwn(destinations, event.key)) return;
+    event.preventDefault();
+    selectWorkspace(destinations[event.key], true);
+  });
+}
+
+window.addEventListener('pagehide', clearWorkspace);
+window.addEventListener('pageshow', event => { if (event.persisted) clearWorkspace(); });
+renderList();

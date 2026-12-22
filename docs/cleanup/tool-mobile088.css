@@ -1,0 +1,55 @@
+/* Small-screen comparison uses the same browser result and change index. */
+.preview-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
+.preview-tabs button {
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 6px 6px 0 0;
+  color: var(--muted);
+  background: transparent;
+  font-weight: 650;
+  font-size: 14px;
+}
+.preview-tabs button[aria-selected="true"] {
+  border-bottom-color: var(--accent-text);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+.preview-tabs button:hover { background: var(--soft); }
+.preview-location { overflow-wrap: anywhere; }
+
+@media (max-width: 720px) {
+  .tool-intro h1 { font-size: clamp(29px, 7vw, 34px); }
+  .preview-grid { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .preview-pane h3 { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+  .preview-pane pre { height: clamp(240px, 44dvh, 470px); padding: 13px; font-size: 15px; line-height: 1.75; }
+  .preview-placeholder-grid { display: none; }
+  .preview-placeholder { min-height: 108px; }
+  .preview-placeholder p { padding: 28px 12px; }
+  .preview-navigation { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+  .preview-navigation button { min-width: 0; min-height: 44px; padding: 8px 6px; font-size: 13px; }
+  .cleanup-download { width: 100%; min-height: 46px; }
+  .cleanup-option-grid label { min-height: 44px; }
+}
+@media (max-width: 420px) {
+  .tool-main { padding-top: 22px; }
+  .cleanup-panel, .result-panel { padding: 13px; }
+  .cleanup-option-grid label { font-size: 14px; line-height: 1.45; }
+  .file-picker { min-height: 64px; }
+  .preview-pane pre { padding: 10px; }
+  .cleanup-actions .button { min-height: 46px; }
+}
+@media (max-width: 355px) {
+  .cleanup-option-grid { grid-template-columns: minmax(0, 1fr); }
+  .cleanup-option-grid label { min-height: 44px; padding: 9px; gap: 9px; }
+  .file-picker { gap: 7px; }
+  .file-picker-button { padding-inline: 8px; }
+  .tool-footer { gap: 9px; }
+}

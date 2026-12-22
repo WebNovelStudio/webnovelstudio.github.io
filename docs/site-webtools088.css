@@ -1,0 +1,58 @@
+/* Shared navigation for the two standalone tools and the homepage. */
+.web-tool-list { display: grid; gap: 10px; }
+.site-nav a.nav-tool { white-space: nowrap; }
+
+@media (max-width: 1240px) {
+  :root { --header-height: 108px; }
+  .header-inner {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0 9px;
+    min-height: calc(var(--header-height) - 1px);
+    padding: 7px clamp(12px, 3.5vw, 28px) 5px;
+  }
+  .header-inner .brand { font-size: 19px; min-height: 44px; min-width: 0; gap: 8px; }
+  .header-inner .brand-icon { width: 30px; height: 30px; flex: none; }
+  .menu-toggle:not([hidden]) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    min-height: 44px;
+    min-width: 66px;
+    padding: 7px 10px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    color: var(--text);
+    background: var(--surface);
+    font-size: 13px;
+  }
+  .menu-icon { width: 15px; height: 11px; border-block: 1.5px solid currentColor; position: relative; }
+  .menu-icon::after { position: absolute; top: 4px; inset-inline: 0; height: 1.5px; background: currentColor; content: ''; }
+  .site-nav { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: start; gap: 5px; margin-top: 3px; padding-top: 4px; border-top: 1px solid var(--line); }
+  .site-nav a { min-width: 0; min-height: 44px; padding: 7px 6px; white-space: normal; text-align: center; word-break: keep-all; font-size: 13px; }
+  .site-header[data-menu-ready] .site-nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .site-header[data-menu-ready] .site-nav > a:not(.nav-tool) { display: none; }
+  .site-header[data-menu-ready] .site-nav > a.nav-tool { display: flex; order: 0; grid-column: auto; border: 1px solid var(--line); min-height: 44px; }
+  .site-header[data-menu-ready][data-menu-open="true"] .site-nav > a:not(.nav-tool) {
+    display: flex;
+    order: 1;
+    grid-column: auto;
+    justify-content: center;
+    border: 1px solid var(--line);
+    min-height: 44px;
+  }
+  .site-nav .nav-download { justify-self: stretch; min-height: 44px; }
+}
+
+@media (max-width: 380px) {
+  .header-inner .brand { font-size: 17px; gap: 7px; }
+  .header-inner .brand-icon { width: 28px; height: 28px; }
+  .menu-toggle:not([hidden]) { padding-inline: 8px; min-width: 60px; }
+}
+
+@media (max-width: 1240px) and (max-height: 500px) {
+  .site-header { position: relative; }
+  html { scroll-padding-top: 12px; }
+}

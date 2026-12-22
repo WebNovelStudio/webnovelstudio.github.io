@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="웹소설 검색기 MOD 0.8.8의 등록 연재처에서 작품 제목 검색 링크와 원문 사이트를 찾으세요.">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'none'; worker-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
+  <title>웹소설 검색기 · 웹소설 스튜디오</title>
+  <link rel="canonical" href="https://webnovelstudio.github.io/novel-search/">
+  <link rel="icon" href="../assets/brand/wns-64.png" type="image/png">
+  <link rel="apple-touch-icon" href="../assets/brand/wns-192.png">
+  <link rel="stylesheet" href="../site-redesign.css">
+  <link rel="stylesheet" href="../site-webtools088.css">
+  <link rel="stylesheet" href="search.css">
+  <script type="module" src="../site-nav-webtools088.js"></script>
+  <script type="module" src="search.js"></script>
+</head>
+<body class="web-tools-page search-page">
+  <a class="skip" href="#main">본문으로 이동</a>
+  <header class="site-header" id="site-header">
+    <div class="header-inner">
+      <a class="brand" href="../" aria-label="WebNovelStudio 홈">
+        <img class="brand-icon" src="../assets/brand/wns-64.webp" width="34" height="34" alt="">
+        <span>WebNovel<span class="brand-secondary">Studio</span></span>
+      </a>
+      <button class="menu-toggle" type="button" aria-controls="site-navigation" aria-expanded="false" hidden><span class="menu-icon" aria-hidden="true"></span><span>메뉴</span></button>
+      <nav class="site-nav" id="site-navigation" aria-label="주 메뉴">
+        <a class="nav-home" href="../">홈</a>
+        <a class="nav-tool" href="../cleanup/">마법의 글 정리</a>
+        <a class="nav-tool" href="./" aria-current="page">웹소설 검색기</a>
+        <a class="nav-extra" href="../#features">기능 둘러보기</a>
+        <a class="nav-extra" href="../#start">시작하기</a>
+        <a class="nav-extra" href="../#history">업데이트</a>
+        <a class="nav-extra nav-releases" href="https://github.com/WebNovelStudio/webnovelstudio.github.io/releases" target="_blank" rel="noopener noreferrer">전체 릴리즈 <span aria-hidden="true">↗</span></a>
+        <a class="nav-download" href="../#download">다운로드 <span aria-hidden="true">↓</span></a>
+      </nav>
+    </div>
+  </header>
+  <main class="search-main" id="main">
+    <div class="search-intro">
+      <div>
+        <h1>웹소설 검색기</h1>
+        <p>작품 제목이나 주소를 입력하고 등록된 연재처와 미러의 검색 페이지로 이동하세요.</p>
+      </div>
+      <a class="mod-version inline-link" href="https://github.com/WebNovelStudio/WebNovelStudio-Mods/releases/tag/mod-web-novel-search-v0.8.8" target="_blank" rel="noopener noreferrer">MOD 0.8.8 <span aria-hidden="true">↗</span></a>
+    </div>
+    <div class="search-workspace">
+      <div class="workspace-tabs" role="tablist" aria-label="웹소설 검색기 화면">
+        <button id="search-tab" role="tab" aria-controls="search-view" aria-selected="true" type="button">연재처 검색</button>
+        <button id="downloads-tab" role="tab" aria-controls="downloads-view" aria-selected="false" tabindex="-1" type="button">다운로드 관리</button>
+      </div>
+      <section id="search-view" role="tabpanel" aria-labelledby="search-tab">
+        <div class="query-card">
+          <form id="search-form" autocomplete="off">
+            <label for="search-query">작품 제목 또는 원문 주소</label>
+            <div class="query-controls">
+              <div class="query-field">
+                <input type="search" id="search-query" maxlength="2048" placeholder="작품 제목 또는 HTTPS 주소" aria-describedby="query-hint" spellcheck="false">
+                <button id="clear-query" type="button" aria-label="검색어 지우기" hidden>지우기</button>
+              </div>
+              <button class="button primary query-submit" type="submit">검색</button>
+            </div>
+            <p class="query-hint" id="query-hint">제목 검색 링크는 브라우저에서 생성됩니다. 링크를 열면 선택한 사이트에 직접 연결됩니다.</p>
+            <p id="query-status" class="status" role="status" aria-live="polite"></p>
+          </form>
+        </div>
+        <div class="source-workspace" id="source-workspace" data-view="list">
+          <section class="source-list-panel" id="source-list-panel" aria-labelledby="source-list-title">
+            <div class="list-toolbar">
+              <div class="list-heading">
+                <h2 id="source-list-title" tabindex="-1">등록 출처</h2>
+                <p id="source-count" class="source-count" aria-live="polite"></p>
+              </div>
+              <div class="source-filters" aria-label="출처 필터">
+                <label>종류<select id="source-kind"><option value="all">전체</option><option value="official">공식 연재처</option><option value="mirror">미러</option></select></label>
+                <label>언어권<select id="source-region"><option value="all">전체</option></select></label>
+                <label>연결 종류<select id="source-route"><option value="all">전체</option><option value="search">제목 검색 링크</option><option value="home">사이트 연결</option></select></label>
+              </div>
+            </div>
+            <ul class="source-list" id="source-list" aria-labelledby="source-list-title"></ul>
+            <p class="source-empty muted" id="source-empty" hidden>조건에 맞는 등록처가 없습니다.</p>
+            <nav class="source-pages" id="source-pages" aria-label="등록 출처 페이지"></nav>
+          </section>
+          <aside class="source-detail-panel" id="source-details" aria-labelledby="source-name">
+            <button class="button quiet back-to-sources" id="back-to-sources" type="button">← 출처 목록</button>
+            <div id="detail-content">
+              <div class="detail-heading">
+                <div><h2 id="source-name" tabindex="-1">등록 출처</h2><p id="source-domain" class="source-domain"></p></div>
+                <span class="source-kind" id="source-kind-label"></span>
+              </div>
+              <div class="detail-actions">
+                <a id="source-primary" class="button primary" target="_blank" rel="noopener noreferrer">원문 사이트 열기 <span aria-hidden="true">↗</span></a>
+                <a id="source-home" class="button quiet" target="_blank" rel="noopener noreferrer">첫 화면 열기 <span aria-hidden="true">↗</span></a>
+              </div>
+              <p class="detail-hint" id="source-link-hint"></p>
+              <div class="capability-heading"><h3>웹 도구 지원 범위</h3><span class="source-region" id="source-region-label"></span></div>
+              <dl class="capabilities">
+                <div><dt>제목 검색 링크</dt><dd id="cap-link"></dd></div>
+                <div><dt>자동 작품 검색</dt><dd id="cap-search"></dd></div>
+                <div><dt>목차·본문 미리보기</dt><dd id="cap-preview"></dd></div>
+                <div><dt>직접 TXT 저장</dt><dd id="cap-download"></dd></div>
+              </dl>
+              <p class="availability-note" id="source-availability" role="status"></p>
+            </div>
+          </aside>
+        </div>
+      </section>
+      <section id="downloads-view" role="tabpanel" aria-labelledby="downloads-tab" hidden>
+        <div class="downloads-panel">
+          <div class="downloads-heading"><h2>다운로드 관리</h2><span id="download-source-count" class="muted"></span></div>
+          <div class="download-empty">
+            <h3>직접 TXT 저장 지원 없음</h3>
+            <p>현재 MOD 0.8.8 등록 출처 중 이 웹 도구에서 직접 TXT 저장이 확인된 곳은 없습니다. 원문 사이트의 이용 조건에 따라 제공되는 저장 기능을 이용할 수 있습니다.</p>
+            <button id="return-search" class="button primary" type="button">연재처 검색으로 돌아가기</button>
+          </div>
+        </div>
+      </section>
+    </div>
+    <footer class="search-footer"><span id="registry-summary">MOD 0.8.8 등록 출처</span><span>검색어는 링크를 열기 전까지 현재 탭에만 보관됩니다.</span></footer>
+    <noscript>웹소설 검색기를 사용하려면 브라우저에서 자바스크립트를 켜 주세요.</noscript>
+  </main>
+</body>
+</html>
