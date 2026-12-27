@@ -1,4 +1,4 @@
-import {read, setIntervalFor} from './client.js';
+import {read, setIntervalFor} from './client.js?v=088-3col';
 
 const el = id=>document.getElementById(id);
 const jobs = new Map();

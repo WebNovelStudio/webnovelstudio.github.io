@@ -1,10 +1,38 @@
-import {read, translate} from './client.js';
-import {enqueue} from './downloads.js';
+import {read, translate} from './client.js?v=088-3col';
+import {enqueue} from './downloads.js?v=088-3col';
 import {catalog} from './catalog-088.js?v=088-web';
 
 const el = id => document.getElementById(id);
 let current;
 let episode;
+
+// 같은 DOM을 전환해 탭 사이를 오갈 때 스크롤 위치, 체크 상태와 번역을 유지한다.
+export function showPane(pane) {
+  el('panes').dataset.pane=pane;
+  for (const tab of document.querySelectorAll('[data-go]'))
+    tab.setAttribute('aria-pressed',String(tab.dataset.go===pane));
+}
+function showArticle(text) {
+  el('info-tab').setAttribute('aria-pressed',String(!text));
+  el('text-tab').setAttribute('aria-pressed',String(text));
+  el('book').hidden=!current || text;
+  el('preview').hidden=!text;
+  el('detail-empty').hidden=Boolean(current);
+}
+function tocMessage(title, hint) {
+  el('toc-message').textContent=title;
+  el('toc-hint').textContent=hint;
+}
+for(const btn of document.querySelectorAll('[data-go]'))btn.onclick=()=>showPane(btn.dataset.go);
+el('info-tab').onclick=()=>showArticle(false);
+el('text-tab').onclick=()=>showArticle(true);
+el('see-book').onclick=()=>{showArticle(false);showPane('detail');};
+el('range-toggle').onclick=()=>{
+  const visible=el('range-row').hidden;
+  el('range-row').hidden=!visible;
+  el('range-toggle').setAttribute('aria-expanded',String(visible));
+  if(visible)el('from').focus({preventScroll:true});
+};
 
 function link(id, url, domain) {
   const host = new URL(url);
@@ -18,7 +46,15 @@ export function closeBook() {
   current?.controller.abort();
   episode?.controller.abort();
   current = episode = null;
-  el('book').hidden = true;
+  showPane('results');
+  showArticle(false);
+  el('close-book').hidden = el('reader').hidden = el('see-book').hidden = true;
+  el('text-tab').disabled=true;
+  el('toc-empty').hidden=false;
+  el('toc-count').textContent=el('toc-status').textContent='';
+  tocMessage('작품을 선택하세요','선택한 작품의 공개 회차를 여기서 확인할 수 있습니다.');
+  el('range-row').hidden=true;
+  el('range-toggle').setAttribute('aria-expanded','false');
   el('toc').replaceChildren();
   el('episode-text').textContent = '';
   el('book-status').textContent = '';
@@ -37,15 +73,20 @@ export async function openBook(work, onSave) {
   const book = current = {controller:new AbortController(),work,onSave,rows:[],checked:new Set(),
     seen:new Set(),links:new Set(),cursors:new Set(),complete:false};
   const {signal} = book.controller;
-  el('book').hidden = false;
+  showArticle(false);
+  el('book').scrollTop=0;
+  el('close-book').hidden=false;
+  const supported=catalog.sites.find(s=>s.id===work.domain).kind==='mirror' || work.domain==='kakuyomu.jp';
+  showPane(supported ? 'toc' : 'detail');
+  tocMessage('목차 확인 중',work.title || work.domain);
+  el('see-book').hidden=false;
   el('reader').hidden = el('retry-book').hidden = el('book-translate').hidden = true;
   el('book-title').textContent = work.title || '작품 정보 확인 중';
   el('book-byline').textContent = [work.domain,work.author].filter(Boolean).join(' · ');
   el('synopsis').textContent = work.summary || '';
   el('book-status').textContent = '공개 작품 정보와 목차를 불러오고 있습니다.';
   el('from').value = el('to').value = '';
-  el('book-title').focus({preventScroll:true});
-  el('book').scrollIntoView({block:'start'});
+
   resetPreview();
   try {
     link('book-link',work.url,work.domain);
@@ -68,15 +109,23 @@ export async function openBook(work, onSave) {
       book.status ||= catalog.sites.find(s=>s.id===work.domain).kind==='official'
         ? '작품 정보 확인 완료 · 회차는 공식 연재처에서 확인하세요.' : '확인된 공개 회차가 없습니다.';
       el('book-status').textContent = book.status;
+      tocMessage('공개 목차가 없습니다', '작품 정보에서 원문 페이지를 열어 보세요.');
+      if (el('panes').dataset.pane==='toc') showPane('detail');
       return;
     }
-    el('reader').hidden=false;
+    el('book-status').textContent='';
+    el('chapter-work').textContent=book.work.title;
     append(book,info);
+    el('toc-empty').hidden=true;
+    el('reader').hidden=false;
+    el('toc').scrollTop=0;
     // 일부 출처는 다음 회차를 직접 열어야 목차가 늘어난다. 일반 목록만 자동 전개한다.
     if (book.cursor && !info.notice && book.cursor!==book.rows.at(-1)?.url) await more(book,true);
   } catch (e) {
     if (signal.aborted) return;
     if (!work.title) el('book-title').textContent='작품 주소 확인';
+    tocMessage('목차를 열 수 없습니다',e.message);
+    if (el('panes').dataset.pane==='toc') showPane('detail');
     el('book-status').textContent=e.message;
     el('retry-book').hidden=false;
     el('retry-book').onclick=()=>openBook(work,onSave);
@@ -84,7 +133,8 @@ export async function openBook(work, onSave) {
 }
 
 function counts(book) {
-  el('toc-count').textContent = book.rows.length+'회 · '+book.checked.size+'개 선택';
+  el('toc-count').textContent = book.rows.length+'회';
+  el('checked-count').textContent = book.checked.size+'회 선택';
   el('check-all').disabled = !book.complete;
   el('uncheck').disabled = el('save').disabled = book.checked.size===0;
   el('from').max = el('to').max = book.rows.length;
@@ -132,7 +182,7 @@ function append(book, info) {
     book.complete=false;
     book.status='마지막 공개 회차를 확인하지 못했습니다.';
   } else if (!book.complete) book.status ||= '목차 일부만 확인했습니다.';
-  el('book-status').textContent=book.status;
+  el('toc-status').textContent=book.status;
   el('more').hidden=!cursor;
   el('more').disabled=false;
   el('more').textContent='목차 이어서 확인';
@@ -146,7 +196,7 @@ async function more(book, auto=false) {
   try {
     do {
     el('more').textContent='목차 불러오기 중지';
-    el('book-status').textContent='다음 목차를 불러오고 있습니다.';
+    el('toc-status').textContent='다음 목차를 불러오고 있습니다.';
     const data=await read({action:'more',domain:book.work.domain,work:book.work,
       previous:book.rows.at(-1) || null,cursor:book.cursor,offset:book.rows.length,lastPath:book.lastPath},signal);
     signal.throwIfAborted();
@@ -154,7 +204,7 @@ async function more(book, auto=false) {
     } while (auto && book.cursor && book.cursor!==book.rows.at(-1)?.url);
   } catch (error) {
     if (book.controller.signal.aborted) return;
-    el('book-status').textContent=signal.aborted ? '목차 불러오기를 중지했습니다.' : error.message;
+    el('toc-status').textContent=signal.aborted ? '목차 불러오기를 중지했습니다.' : error.message;
     el('more').textContent=signal.aborted ? '목차 이어서 확인' : '목차 다시 시도';
   } finally {
     book.loading=null;
@@ -167,7 +217,7 @@ function select(first,last) {
     current.checked.add(n);
     el('toc').children[n-1].firstChild.checked=true;
   }
-  el('book-status').textContent=current.status;
+  el('toc-status').textContent=current.status;
   counts(current);
 }
 // 마우스로 체크 칸을 쓸어 범위를 지정한다. 터치 스크롤은 가로채지 않는다.
@@ -195,7 +245,7 @@ el('uncheck').onclick=()=>{
 el('select-range').onclick=()=>{
   const a=el('from').valueAsNumber, b=el('to').valueAsNumber;
   if (!Number.isInteger(a) || !Number.isInteger(b) || a<1 || b<a || b>current.rows.length) {
-    el('book-status').textContent='목차 순번을 1부터 '+current.rows.length+' 사이로 입력하세요.';
+    el('toc-status').textContent='목차 순번을 1부터 '+current.rows.length+' 사이로 입력하세요.';
     return;
   }
   select(a,b);
@@ -207,7 +257,7 @@ el('save').onclick=async()=>{
     await enqueue(book.work,book.rows.filter(r=>book.checked.has(r.number)),book.translated?.title);
     if (current===book) book.onSave();
   } catch(e) {
-    if (current===book) el('book-status').textContent=e.message;
+    if (current===book) el('toc-status').textContent=e.message;
   } finally {
     if (current===book) counts(book);
   }
@@ -222,7 +272,11 @@ async function preview(book,chapter,button) {
   button.setAttribute('aria-pressed','true');
   el('episode-title').textContent=chapter.title;
   el('episode-status').textContent='회차를 확인하고 있습니다.';
-  if (matchMedia('(max-width:820px)').matches) el('episode-title').closest('section').scrollIntoView({block:'start'});
+  el('text-tab').disabled=false;
+  el('episode-byline').textContent=book.work.title+' · '+chapter.number+'회';
+  showArticle(true);
+  showPane('detail');
+  el('preview').scrollTop=0;
   try {
     link('episode-link',chapter.url,book.work.domain);
     el('episode-link').hidden=false;
@@ -259,7 +313,7 @@ async function toggleTranslation(target, type, original, field, label) {
     el(type+'-title').textContent=shown.title;
     el(field).textContent=shown.text;
     button.textContent=target.showTranslated ? '원문 보기' : label;
-    status.textContent=target.status || '';
+    status.textContent=type==='book' && target.rows.length ? '' : target.status || '';
   } catch {
     if (!signal.aborted) status.textContent='번역을 가져오지 못해 원문을 유지합니다.';
   } finally {

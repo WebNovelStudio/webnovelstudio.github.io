@@ -15,9 +15,9 @@
   <link rel="apple-touch-icon" href="../assets/brand/wns-192.png">
   <link rel="stylesheet" href="../site-redesign.css">
   <link rel="stylesheet" href="../site-webtools088.css">
-  <link rel="stylesheet" href="search.css?v=088-web">
+  <link rel="stylesheet" href="search.css?v=088-3col">
   <script type="module" src="../site-nav-webtools088.js"></script>
-  <script type="module" src="search.js?v=088-web"></script>
+  <script type="module" src="search.js?v=088-3col"></script>
 </head>
 <body class="web-tools-page search-page">
   <a class="skip" href="#main">본문으로 이동</a>
@@ -41,91 +41,127 @@
     </div>
   </header>
   <main class="search-main" id="main">
-    <div class="search-intro">
-      <div>
-        <h1>웹소설 검색기</h1>
-        <p>여러 연재처에서 작품을 찾고 공개 회차를 골라 TXT로 저장하세요.</p>
-      </div>
-      <a class="mod-version inline-link" href="https://github.com/WebNovelStudio/WebNovelStudio-Mods/releases/tag/mod-web-novel-search-v0.8.8" target="_blank" rel="noopener noreferrer">MOD 0.8.8 <span aria-hidden="true">↗</span></a>
-    </div>
     <div class="search-workspace">
-      <div class="workspace-tabs" role="tablist" aria-label="웹소설 검색기 화면">
-        <button id="search-tab" role="tab" aria-controls="search-view" aria-selected="true" type="button">연재처 검색</button>
-        <button id="downloads-tab" role="tab" aria-controls="downloads-view" aria-selected="false" tabindex="-1" type="button">다운로드 관리</button>
+      <div class="tool-heading">
+        <div class="tool-title"><span class="tool-mark"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1Zm0 0v14M6 9l2 .4M6 13l2 .4"/></svg></span><h1>웹소설 검색기</h1>
+          <a class="mod-version" href="https://github.com/WebNovelStudio/WebNovelStudio-Mods/releases/tag/mod-web-novel-search-v0.8.8" target="_blank" rel="noopener noreferrer">MOD 0.8.8</a>
+        </div>
+        <div class="workspace-tabs" role="tablist" aria-label="검색기 화면">
+          <button id="search-tab" role="tab" aria-controls="search-view" aria-selected="true" type="button"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><span>검색</span></button>
+          <button id="downloads-tab" role="tab" aria-controls="downloads-view" aria-selected="false" tabindex="-1" type="button"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg><span>다운로드 관리</span></button>
+        </div>
       </div>
       <section id="search-view" role="tabpanel" aria-labelledby="search-tab">
-        <div class="query-card">
-          <form id="search-form" autocomplete="off">
-            <div class="query-top">
-              <label for="search-query">작품 제목 또는 원문 주소</label>
-              <label class="scope-label">검색 범위 <select id="scope"><option value="">전체 출처</option></select></label>
+        <form id="search-form" autocomplete="off">
+          <div class="query-controls">
+            <label class="scope-label"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3C6 10 8 17 12 21c4-4 6-11 0-18Z"/></svg><span class="sr-only">검색 범위</span><select id="scope"><option value="">전체 출처</option></select></label>
+            <div class="query-field">
+              <svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><label for="search-query" class="sr-only">작품 제목 또는 원문 주소</label>
+              <input type="search" id="search-query" maxlength="2048" placeholder="작품 제목 또는 원문 주소를 입력하세요" aria-describedby="query-hint" spellcheck="false">
+              <button id="clear-query" type="button" aria-label="검색어 지우기" hidden><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
             </div>
-            <div class="query-controls">
-              <div class="query-field">
-                <input type="search" id="search-query" maxlength="2048" placeholder="작품 제목 또는 HTTPS 주소" aria-describedby="query-hint" spellcheck="false">
-                <button id="clear-query" type="button" aria-label="검색어 지우기" hidden>지우기</button>
-              </div>
-              <button class="button primary query-submit" type="submit">검색</button>
+            <button class="button primary query-submit" type="submit">검색</button>
+            <button class="button quiet" id="sources-open" aria-haspopup="dialog" type="button"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg>출처 설정</button>
+          </div>
+          <div class="query-meta">
+            <p class="query-hint" id="query-hint">검색어와 주소는 검색 서버와 해당 출처에 전송됩니다. 첫 검색은 조금 더 걸릴 수 있습니다.</p>
+            <p id="query-status" class="status" role="status"></p>
+            <button type="button" id="receipts-open" class="flat" aria-haspopup="dialog" hidden><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5v5h5M4 10a8.5 8.5 0 1 1 2 8m6-11v5l3 2"/></svg>검색 내역</button>
+          </div>
+          <progress id="search-progress" aria-label="출처 확인 진행률" hidden></progress>
+        </form>
+        <!-- PC는 세 칸을 유지하고 좁은 화면에서는 같은 목록과 읽던 위치를 그대로 전환한다. -->
+        <nav class="pane-nav" aria-label="검색기 영역">
+          <button type="button" data-go="results" aria-controls="results-pane" aria-pressed="true">검색 결과</button>
+          <button type="button" data-go="toc" aria-controls="toc-pane" aria-pressed="false">목차</button>
+          <button type="button" data-go="detail" aria-controls="detail-pane" aria-pressed="false">작품·본문</button>
+        </nav>
+        <div class="panes" id="panes" data-pane="results">
+          <section id="results-pane" class="pane" aria-labelledby="result-title">
+            <div class="pane-head">
+              <h2 id="result-title"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4v16M9 4v16M13 5l4-1 4 15-4 1z"/></svg>검색 결과 <span class="count" id="result-count">0</span></h2>
+              <button type="button" id="stop-search" class="flat" hidden>검색 중지</button>
             </div>
-            <p class="query-hint" id="query-hint">검색 시 제목이나 주소가 검색 서버와 관련 출처로 전송됩니다. 첫 검색은 엔진을 불러오는 데 시간이 걸립니다.</p>
-            <p id="query-status" class="status" role="status" aria-live="polite"></p>
-          </form>
-        </div>
-        <section id="results" class="search-card" hidden aria-labelledby="result-title">
-          <div class="bar">
-            <h2 id="result-title">검색 결과</h2>
-            <button type="button" id="stop-search" class="button quiet">검색 중지</button>
-          </div>
-          <progress id="search-progress" aria-label="출처 확인 진행률"></progress>
-          <div id="work-list"></div>
-          <button id="next-results" type="button" class="button quiet" hidden>결과 더 보기</button>
-          <details id="receipts"><summary>출처별 검색 내역</summary><ul id="receipt-list"></ul></details>
-        </section>
-        <section class="search-card" id="book" aria-labelledby="book-title" hidden>
-          <div class="bar">
-            <h2 id="book-title" tabindex="-1"></h2>
-            <button id="close-book" class="button quiet" type="button">목록으로</button>
-          </div>
-          <p id="book-byline" class="muted"></p>
-          <p id="synopsis"></p>
-          <div class="actions">
-            <a id="book-link" class="button quiet" target="_blank" rel="noopener noreferrer">작품 원문 ↗</a>
-            <button type="button" class="button quiet" id="book-translate" hidden>제목·소개 번역</button>
-            <button type="button" class="button quiet" id="retry-book" hidden>다시 시도</button>
-          </div>
-          <p class="status" id="book-status" role="status"></p>
-          <div class="reader-grid" id="reader" hidden>
-            <section class="chapters">
-              <div class="bar"><h3>작품 목차</h3><span class="muted" id="toc-count"></span></div>
-              <div class="actions">
-                <button id="check-all" class="button quiet" type="button">전체 선택</button>
-                <button id="uncheck" class="button quiet" type="button">선택 해제</button>
-                <button id="save" class="button primary" type="button" disabled>TXT 저장</button>
+            <div id="results" hidden>
+              <div id="work-list" class="scroller"></div>
+              <button id="next-results" type="button" class="flat" hidden>결과 더 보기</button>
+            </div>
+            <div id="result-empty" class="placeholder">
+              <svg class="illustration" viewBox="0 0 120 112" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="60" cy="56" r="49" stroke="none" class="haze"/><path d="M27 47h42v36H27z" class="wash"/><path d="M28 84V38a6 6 0 0 1 6-6h32v52H34a6 6 0 1 1 0-12h32M39 32v40M47 43h11"/><circle cx="77" cy="56" r="17" class="paper"/><path d="m89 68 13 13M68 55a9 9 0 0 1 9-8" class="ink"/><path d="M18 23v10m-5-5h10m78 43v8m-4-4h8"/><circle cx="96" cy="19" r="2"/></svg><h3 id="result-message">어떤 작품을 찾으세요?</h3>
+              <p id="result-hint">위 검색창에 작품 제목이나<br>연재처 주소를 입력하세요.</p>
+            </div>
+          </section>
+          <section id="toc-pane" class="pane" aria-labelledby="chapters-title">
+            <div class="pane-head">
+              <h2 id="chapters-title"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.7M3 12h.7M3 18h.7"/></svg>작품 목차</h2><span id="toc-count" class="muted"></span>
+            </div>
+            <div class="placeholder" id="toc-empty">
+              <svg class="illustration" viewBox="0 0 120 112" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="60" cy="56" r="49" stroke="none" class="haze"/><rect x="38" y="23" width="49" height="65" rx="6" class="wash"/><rect x="31" y="29" width="49" height="65" rx="6" class="paper"/><path d="M43 49h2m8 0h16M43 62h2m8 0h16M43 75h2m8 0h10M83 36l9-7v30l-5-4-5 4" class="ink"/><path d="M18 23v10m-5-5h10m78 43v8m-4-4h8"/><circle cx="96" cy="19" r="2"/></svg><h3 id="toc-message">작품을 선택하세요</h3><p id="toc-hint">선택한 작품의 공개 회차를<br>여기서 확인할 수 있습니다.</p>
+              <button id="see-book" class="flat" type="button" hidden>작품 정보 보기 <svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></button>
+            </div>
+            <div id="reader" hidden>
+              <div id="chapter-work"></div>
+              <div class="actions check-controls">
+                <button id="check-all" class="flat" type="button">전체 선택</button>
+                <button id="uncheck" class="flat" type="button">선택 해제</button>
+                <button id="range-toggle" class="flat" aria-expanded="false" aria-controls="range-row" type="button">범위 선택</button>
               </div>
-              <div class="actions range">
+              <div class="actions range" id="range-row" hidden>
                 <input id="from" aria-label="시작 순번" type="number" min="1" placeholder="시작">
-                <span>–</span>
-                <input id="to" aria-label="마지막 순번" type="number" min="1" placeholder="끝">
-                <button id="select-range" class="button quiet" type="button">범위 선택</button>
+                <span>–</span><input id="to" aria-label="마지막 순번" type="number" min="1" placeholder="끝">
+                <button id="select-range" class="button quiet" type="button">적용</button>
               </div>
-              <div id="toc" aria-label="회차 목록"></div>
-              <button id="more" class="button quiet" hidden type="button">목차 이어서 확인</button>
-            </section>
-            <section class="preview">
-              <div class="bar">
-                <h3 id="episode-title">본문 미리보기</h3>
-                <div class="actions">
-                  <a id="episode-link" class="button quiet" target="_blank" rel="noopener noreferrer" hidden>원문 ↗</a>
-                  <button id="episode-translate" type="button" class="button quiet" hidden>번역</button>
-                </div>
+              <div id="toc" class="scroller" aria-label="회차 목록"></div>
+              <p id="toc-status" class="status" role="status"></p>
+              <button id="more" class="flat" hidden type="button">목차 이어서 확인</button>
+              <div class="save-bar">
+                <span id="checked-count">0회 선택</span>
+                <button id="save" class="button primary" type="button" disabled><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg>TXT 저장</button>
               </div>
-              <p id="episode-status" role="status" class="muted"></p>
+            </div>
+          </section>
+          <section id="detail-pane" class="pane" aria-label="작품 정보 및 본문">
+            <div class="pane-head">
+              <div class="detail-switch" role="group" aria-label="읽기 화면">
+                <button type="button" id="info-tab" aria-pressed="true" aria-controls="book"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1Zm0 0v14M6 9l2 .4M6 13l2 .4"/></svg>작품 정보</button>
+                <button type="button" id="text-tab" aria-pressed="false" aria-controls="preview" disabled><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v14H5V3zM14 3v5h5M9 12h6m-6 4h5"/></svg>본문</button>
+              </div>
+              <button id="close-book" class="flat" type="button" hidden>작품 닫기</button>
+            </div>
+            <div class="placeholder" id="detail-empty">
+              <svg class="illustration" viewBox="0 0 120 112" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="60" cy="56" r="49" stroke="none" class="haze"/><path d="M18 38q22-6 42 6 20-12 42-6v48Q81 80 60 91q-21-11-42-5Z" class="wash"/><path d="M24 30q19-3 36 9 17-12 36-9v48q-22-2-36 10-14-12-36-10Z" class="paper"/><path d="M60 39v49M35 44l14 4m-14 7 14 4M74 34v26l6-5 6 2V31" class="ink"/><path d="M18 23v10m-5-5h10m78 43v8m-4-4h8"/><circle cx="96" cy="19" r="2"/></svg><h3>작품 정보와 본문</h3><p>작품을 고르면 소개가, 회차를 고르면<br>본문이 이곳에 표시됩니다.</p>
+            </div>
+            <article id="book" class="reading scroller" aria-labelledby="book-title" hidden>
+              <p id="book-byline" class="muted"></p>
+              <h2 id="book-title" tabindex="-1"></h2>
+              <div class="actions">
+                <a id="book-link" class="button quiet" target="_blank" rel="noopener noreferrer">작품 페이지 <svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 5H5v14h14v-5m-9 0L21 3M13 3h8v8"/></svg></a>
+                <button type="button" class="button quiet" id="book-translate" hidden>제목·소개 번역</button>
+                <button type="button" class="button quiet" id="retry-book" hidden>다시 시도</button>
+              </div>
+              <p class="status" id="book-status" role="status"></p>
+              <div id="synopsis"></div>
+            </article>
+            <article id="preview" class="reading scroller" aria-labelledby="episode-title" hidden>
+              <p id="episode-byline" class="muted"></p>
+              <h2 id="episode-title" tabindex="-1">본문 미리보기</h2>
+              <div class="actions">
+                <a id="episode-link" class="button quiet" target="_blank" rel="noopener noreferrer" hidden>원문 <svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 5H5v14h14v-5m-9 0L21 3M13 3h8v8"/></svg></a>
+                <button id="episode-translate" type="button" class="button quiet" hidden>번역</button>
+              </div>
+              <p id="episode-status" role="status" class="status"></p>
               <div id="episode-text" tabindex="0"></div>
-            </section>
-          </div>
-          <p class="muted">번역을 누르면 해당 원문이 Google 번역으로 전송됩니다. 이용이 허용된 공개 회차만 저장하세요.</p>
-        </section>
-        <details id="registry" open><summary>등록된 사이트 목록</summary>
+            </article>
+          </section>
+        </div>
+        <dialog id="receipts" aria-labelledby="receipt-title">
+          <div class="dialog-heading"><h2 id="receipt-title">출처별 검색 내역</h2><button class="flat" type="button" data-close aria-label="닫기"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
+          <div id="receipt-filters" role="group" aria-label="결과 상태"></div>
+          <p class="muted" id="receipt-note"></p>
+          <ul id="receipt-list"></ul>
+        </dialog>
+        <dialog id="registry" aria-labelledby="registry-title">
+          <div class="dialog-heading"><h2 id="registry-title">출처 설정</h2><button class="flat" type="button" data-close aria-label="닫기"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
         <div class="source-workspace" id="source-workspace" data-view="list">
           <section class="source-list-panel" id="source-list-panel" aria-labelledby="source-list-title">
             <div class="list-toolbar">
@@ -167,12 +203,13 @@
           </aside>
         </div>
         <details class="muted"><summary>등록 제외 기록</summary><ul id="excluded"></ul></details>
-        </details>
+          <div class="registry-actions"><button id="reset-filter" class="button quiet" type="button">필터 초기화</button><button id="apply-filter" class="button primary" type="button">검색 범위 적용</button></div>
+        </dialog>
       </section>
       <section id="downloads-view" role="tabpanel" aria-labelledby="downloads-tab" hidden>
         <div class="downloads-panel">
           <div class="downloads-heading"><h2>다운로드 관리</h2><span id="download-source-count" class="muted"></span></div>
-          <p class="muted">이 브라우저에 진행 상태와 원문을 보관합니다. 탭을 닫으면 중지되며 다시 열어 이어서 저장할 수 있습니다. 완료 후 TXT 받기를 누르세요.</p>
+          <p class="muted">원문과 진행 기록은 이 브라우저에만 저장됩니다. 탭을 다시 열어 이어서 저장할 수 있습니다. 사이트 데이터를 지우기 전에 ‘TXT 받기’로 파일을 내려받으세요.</p>
           <p id="queue-error" role="alert"></p>
           <div id="jobs"></div>
           <div class="download-empty" id="no-jobs">
@@ -183,7 +220,7 @@
         </div>
       </section>
     </div>
-    <footer class="search-footer"><span id="registry-summary">MOD 0.8.8 등록 출처</span><span>출처별 공개 범위와 자동 조회 정책이 적용됩니다.</span></footer>
+    <footer class="search-footer"><span id="registry-summary">MOD 0.8.8 등록 출처</span><span>번역할 때 선택한 원문이 Google 번역으로 전송됩니다. 이용이 허용된 공개 회차만 저장하세요.</span></footer>
     <noscript>웹소설 검색기를 사용하려면 브라우저에서 자바스크립트를 켜 주세요.</noscript>
   </main>
 </body>

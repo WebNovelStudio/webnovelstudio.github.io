@@ -79,7 +79,26 @@ function narouDocument(address, signal) {
   });
 }
 
+// 여러 연재처가 동일한 보조 검색 서비스를 이용한다. 한 검색에서 이 서비스가
+// 결과 대신 제한 응답을 보내면 그 서비스에만 남은 재요청을 멈춘다. 다음 검색에서는 다시 확인한다.
+const pausedIndexes = new WeakMap();
 async function documentReply(request, task) {
+  if (task.item.action!=='search' || !['duckduckgo.com','bing.com'].includes(request.site))
+    return fetchDocument(request,task);
+  let paused=pausedIndexes.get(task.signal);
+  if (!paused) pausedIndexes.set(task.signal,paused=new Map());
+  const reason=paused.get(request.site);
+  if (reason) return {meta:{...request,...reason},body:new Uint8Array()};
+  const reply=await fetchDocument(request,task);
+  const {status,error}=reply.meta;
+  if ([401,403,429,451].includes(status) || (status===502 && error?.includes('HTTP 202'))) {
+    const service=request.site==='duckduckgo.com' ? 'DuckDuckGo' : 'Bing';
+    paused.set(request.site,{status,error:service+' 응답 제한으로 이번 보조 검색 생략'});
+  }
+  return reply;
+}
+
+async function fetchDocument(request, task) {
   const {signal, notify} = task;
   const state = pacing(request.site);
   const robots = new URL(request.url).pathname === '/robots.txt';

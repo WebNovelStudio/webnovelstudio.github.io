@@ -1,9 +1,9 @@
 // 기존 링크 전용 목록이 브라우저에 남아 있어도 검색 경로가 포함된 목록을 읽는다.
 import {catalog} from './catalog-088.js?v=088-web';
 
-import {connected, read} from './client.js';
-import {openBook, closeBook} from './reader.js';
-import {initQueue} from './downloads.js';
+import {connected, read} from './client.js?v=088-3col';
+import {openBook, closeBook, showPane} from './reader.js?v=088-3col';
+import {initQueue} from './downloads.js?v=088-3col';
 
 const pageSize = 20;
 const byId = id => document.getElementById(id);
@@ -35,6 +35,7 @@ const readable = site => site.kind === 'mirror' || site.id === 'kakuyomu.jp';
 const scope = byId('scope');
 const registry = byId('registry');
 const results = byId('results');
+const receipts = byId('receipts');
 const stopSearch = byId('stop-search');
 const workList = byId('work-list');
 let activeSearch;
@@ -115,6 +116,7 @@ function matchingSites() {
 
 function showStatus(message, error = false) {
   queryStatus.textContent = message;
+  byId('query-hint').hidden=Boolean(message);
   queryStatus.classList.toggle('error', error);
 }
 
@@ -254,7 +256,15 @@ function invalidateSearch() {
   results.hidden = true;
   workList.replaceChildren();
   byId('receipt-list').replaceChildren();
-  registry.open = true;
+  byId('receipts-open').hidden=byId('search-progress').hidden=stopSearch.hidden=true;
+  byId('result-count').textContent='0';
+  byId('result-empty').hidden=false;
+  byId('result-message').textContent='어떤 작품을 찾으세요?';
+  byId('result-hint').textContent='위 검색창에 작품 제목이나 연재처 주소를 입력하세요.';
+  byId('next-results').hidden=true;
+  byId('receipt-filters').replaceChildren();
+  filter='all';
+  clearCounts();
   works = [];
   shown = pageSize;
   searchTerm = '';
@@ -311,7 +321,9 @@ for (const s of sites) {
     group.label = kindLabel(s) + ' · ' + s.region;
     scope.append(group);
   }
-  group.append(new Option(s.name + ' · ' + s.id, s.id));
+  const option=new Option(s.name, s.id);
+  option.title=s.id;
+  group.append(option);
 }
 for (const item of catalog.excluded) byId('excluded').append(element('li','',item.id+' · '+item.reason));
 byId('excluded').closest('details').hidden = !catalog.excluded.length;
@@ -341,7 +353,9 @@ form.addEventListener('submit', event => {
     selectedId = address.siteId;
     submittedInput = value;
     renderList();
-    registry.open = !connected;
+    if (!connected) registry.showModal();
+    byId('result-message').textContent='주소로 연 작품';
+    byId('result-hint').textContent='다른 작품을 찾으려면 제목으로 검색하세요.';
     showStatus(connected ? '등록된 작품 주소를 확인합니다.' : '원문 주소를 확인했습니다. 검색 서버 연결 전입니다.');
     if (connected) openBook({title:'',domain:address.siteId,url:address.url,via:'작품 주소 입력'}, startJob);
     else showDetail(selectedId, true);
@@ -409,7 +423,10 @@ byId('back-to-sources').addEventListener('click', () => {
 });
 compact.addEventListener('change', () => { if (!compact.matches) showList(); });
 
-searchTab.addEventListener('click', () => selectWorkspace('search'));
+searchTab.addEventListener('click', () => {
+  if (compact.matches && !byId('search-view').hidden) showPane('results');
+  selectWorkspace('search');
+});
 downloadsTab.addEventListener('click', () => selectWorkspace('downloads'));
 byId('return-search').addEventListener('click', () => selectWorkspace('search', true));
 for (const tab of [searchTab, downloadsTab]) {
@@ -453,27 +470,89 @@ function drawWorks() {
     const btn = element('button');
     btn.type = 'button';
     btn.dataset.work = work.url;
-    btn.setAttribute('aria-pressed',String(!byId('book').hidden && current === work.url));
-    btn.append(element('strong','',work.title),
-      element('span','muted',[kindLabel(site),site.name,work.author,work.episodes && work.episodes+'회',work.via].filter(Boolean).join(' · ')));
+    btn.setAttribute('aria-pressed',String(current === work.url));
+    const meta=element('span','work-meta');
+    meta.append(element('span',site.kind==='official' ? 'official' : 'mirror',site.kind==='official' ? '공식' : '미러'),
+      element('span','',[site.name,work.author,work.episodes && work.episodes+'회'].filter(Boolean).join(' · ')));
+    btn.title=[work.title,work.via].filter(Boolean).join(' · ');
+    btn.append(element('strong','',work.title),meta);
     btn.addEventListener('click',()=>{
       for(const row of workList.children) row.setAttribute('aria-pressed',String(row===btn));
       openBook(work,startJob);
     });
     items.append(btn);
   }
+  results.hidden=works.length===0;
+  byId('result-empty').hidden=works.length>0;
   workList.replaceChildren(items);
   workList.scrollTop = start;
   if (lastFocus) Array.from(workList.children).find(b=>b.dataset.work===lastFocus)?.focus({preventScroll:true});
   byId('next-results').hidden = shown >= works.length;
 }
 
-function receipt(site, text) {
+// 직접 검색이 끝난 뒤 보조 색인이 실패해도 직접 받은 결과는 보존한다.
+// 직접 조회하지 못한 사이트와 웹 검색 서비스만 사용하는 사이트도 각각 내역에 남긴다.
+const labels={hit:'작품 발견',empty:'결과 없음',index:'보조 검색 미확인',blocked:'접근 제한',error:'조회 오류',manual:'직접 확인'};
+const counts={};
+let filter='all';
+function clearCounts() {
+  for(const key of Object.keys(labels))counts[key]=0;
+}
+clearCounts();
+function outcome(state, found) {
+  if(found) return 'hit';
+  const statuses=[state.outcome,state.direct_outcome,state.primary_outcome,state.index_outcome];
+  if(statuses.some(v=>v==='empty'||v==='limited-empty'))return 'empty';
+  if(!state.direct_outcome && state.index_outcome) return 'index';
+  return [state.direct_outcome,state.primary_outcome].includes('restricted') ? 'blocked' : 'error';
+}
+function explain(state,kind) {
+  const direct=state.direct_outcome||state.primary_outcome;
+  const missing=['restricted','error'].includes(state.index_outcome);
+  const details=[];
+  if(kind==='empty')details.push(state.outcome==='limited-empty' ? '공개 목록에서 일치하는 제목 없음' : '일치하는 제목 없음');
+  if(direct && state.direct && state.direct!=='응답 받음')details.push(state.direct);
+  if(missing) {
+    const note=state.index || '';
+    details.push(note.includes('생략') ? '보조 검색 서비스 제한으로 추가 조회를 생략했습니다.' :
+      note.includes('HTTP 202') ? '보조 검색 서비스가 결과를 반환하지 않았습니다(HTTP 202).' : '보조 검색을 완료하지 못했습니다.');
+  }
+  else if(!direct && state.index==='응답 받음')details.push('웹 검색 결과');
+  if(!details.length && kind==='error')details.push(state.index || '응답을 읽을 수 없습니다.');
+  return details.join(' · ');
+}
+function filters() {
+  const container=byId('receipt-filters');
+  for(const [key,name] of Object.entries({all:'전체',...labels})) {
+    let button=byId('filter-'+key);
+    if(!button) {
+      button=element('button','flat');
+      button.id='filter-'+key;
+      button.type='button';
+      button.onclick=()=>{
+        filter=key;
+        for(const row of byId('receipt-list').children)row.hidden=filter!=='all'&&row.dataset.kind!==filter;
+        byId('receipt-list').scrollTop=0;
+        filters();
+      };
+      container.append(button);
+    }
+    const n=key==='all'?Object.values(counts).reduce((a,b)=>a+b,0):counts[key];
+    button.textContent=name+' '+n+'곳';
+    button.setAttribute('aria-pressed',String(key===filter));
+    button.hidden=!n&&key!=='all';
+  }
+}
+function receipt(site, text, kind='manual') {
   const row = element('li');
   const link = element('a');
   setLink(link,{...sourceAction(site),label:site.name});
-  row.append(link,document.createTextNode(' · '+text));
+  row.dataset.kind=kind;
+  row.hidden=filter!=='all'&&kind!==filter;
+  row.append(link,element('span','result-type',labels[kind]),element('span','receipt-info',text));
   byId('receipt-list').append(row);
+  counts[kind]++;
+  filters();
 }
 
 async function searchWorks(value,selected) {
@@ -483,17 +562,26 @@ async function searchWorks(value,selected) {
   for (const site of selected) {
     if (site.route!=='search') receipt(site,site.route==='manual' ? '원문 사이트에서 직접 확인' : '작품 주소를 입력하세요.');
   }
-  results.hidden = false;
-  registry.open = false;
+  showPane('results');
+  byId('receipts-open').hidden=false;
+  byId('result-message').textContent=queue.length ? '작품을 찾고 있습니다' : '제목 검색을 지원하지 않습니다';
+  byId('result-hint').textContent=queue.length ? '확인된 작품부터 표시됩니다.' : '검색 내역에서 출처를 열어 보세요.';
   stopSearch.hidden = !queue.length;
-  byId('receipts').open = !queue.length;
   const progress = byId('search-progress');
   const total = queue.length;
   progress.hidden = !total;
   progress.max = total || 1;
   progress.value = 0;
-  let done = 0, failed = 0;
-  byId('result-title').textContent = '검색 결과';
+  let done = 0;
+  function summary() {
+    const parts=[done+' / '+total+'곳 조회'];
+    if(counts.hit)parts.push(counts.hit+'곳에서 '+works.length+'건 발견');
+    if(counts.empty)parts.push('결과 없음 '+counts.empty+'곳');
+    if(counts.index)parts.push('보조 검색 미확인 '+counts.index+'곳');
+    if(counts.blocked)parts.push('접근 제한 '+counts.blocked+'곳');
+    if(counts.error)parts.push('조회 오류 '+counts.error+'곳');
+    return parts.join(' · ');
+  }
   showStatus(total ? '검색 엔진을 준비하고 '+total+'곳에 작품을 조회합니다.' : '제목 자동 검색 대상이 없습니다. 출처별 검색 내역을 확인하세요.');
   // 색인 하나의 응답 대기가 나머지 직접 검색까지 막지 않도록 두 종류를 나눠 실행한다.
   const indexed = new Set(['zongheng.com','novelstar.com.tw','mirrorfiction.com','page.kakao.com','webnovel.com',
@@ -509,9 +597,8 @@ async function searchWorks(value,selected) {
         if (signal.aborted) return;
         const found = update.works.filter(w=>w.title && w.domain===site.id && permittedAddress(w.url,site));
         const state = update.state;
-        const error = ['error','restricted'].includes(state.outcome);
-        if (error) failed++;
-        receipt(site, [found.length+'건',state.direct,state.index].filter(Boolean).join(' · '));
+        const kind=outcome(state,found.length);
+        receipt(site,[found.length ? found.length+'건' : '',explain(state,kind)].filter(Boolean).join(' · '),kind);
         if (found.length) {
           works.push(...found);
           works.sort((a,b)=>Number(siteById.get(a.domain).kind==='mirror')-
@@ -521,31 +608,36 @@ async function searchWorks(value,selected) {
         }
       } catch(e) {
         if (signal.aborted) return;
-        receipt(site,e.message);
-        failed++;
+        receipt(site,e.message,'error');
         if (e.kind==='engine') {
           controller.abort();
           showStatus(e.message,true);
-          stopSearch.hidden=true;
+          stopSearch.hidden=progress.hidden=true;
+          byId('result-message').textContent='검색 엔진을 시작하지 못했습니다';
+          byId('result-hint').textContent=e.message;
           return;
         }
       }
       progress.value = ++done;
-      byId('result-title').textContent = '검색 결과 '+works.length+'건';
-      const notice = failed ? ' · 제한 또는 오류 '+failed+'곳' : '';
-      showStatus(done+' / '+total+'곳 확인'+notice+(done===total && !works.length ? ' · 일치하는 작품이 없습니다. 검색 내역이나 원문 링크를 확인하세요.' : ''));
+      byId('result-count').textContent=works.length;
+      showStatus(summary());
     }
   }
   await Promise.all([...Array.from({length:6},()=>run(direct)),run(index),run(index)]);
   if (!signal.aborted) {
-    stopSearch.hidden = true;
-    if (!works.length) byId('receipts').open = true;
+    stopSearch.hidden=progress.hidden=true;
+    if (!works.length && total) {
+      byId('result-message').textContent=counts.empty ? '일치하는 작품이 없습니다' : '확인된 작품이 없습니다';
+      byId('result-hint').textContent='검색 내역에서 출처를 열거나 작품 주소를 입력하세요.';
+    }
   }
 }
 stopSearch.addEventListener('click',()=>{
   activeSearch?.abort();
   showStatus('검색 중지 · '+works.length+'건을 유지합니다.');
-  stopSearch.hidden = true;
+  stopSearch.hidden=byId('search-progress').hidden=true;
+  byId('result-message').textContent='검색을 중지했습니다';
+  byId('result-hint').textContent='다시 검색하려면 검색 버튼을 누르세요.';
 });
 byId('next-results').addEventListener('click',()=>{
   shown+=pageSize;
@@ -554,7 +646,14 @@ byId('next-results').addEventListener('click',()=>{
 });
 byId('close-book').addEventListener('click',()=>{
   closeBook();
-  const target = results.hidden ? query : byId('results');
-  target.scrollIntoView({block:'start'});
   if (!results.hidden) drawWorks();
+  (workList.querySelector('button') || query).focus({preventScroll:true});
 });
+
+// 출처와 내역은 독서 영역을 밀어내지 않도록 별도 대화상자에서 표시한다.
+byId('receipt-note').textContent='연재처가 응답했지만 일치하는 작품이 없으면 ‘결과 없음’으로 표시합니다. 보조 검색만 사용하는 곳은 확인 여부를 따로 표시합니다. 출처 이름을 누르면 원문 사이트가 열립니다.';
+byId('receipts-open').onclick=()=>receipts.showModal();
+byId('sources-open').onclick=()=>{showList();registry.showModal();};
+for(const btn of document.querySelectorAll('[data-close]'))btn.onclick=()=>btn.closest('dialog').close();
+byId('reset-filter').onclick=()=>{scope.value='';resetFilters();showList();renderList();};
+byId('apply-filter').onclick=()=>{registry.close();query.focus();};
