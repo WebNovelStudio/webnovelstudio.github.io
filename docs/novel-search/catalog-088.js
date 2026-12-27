@@ -1,7 +1,6 @@
-// Public source registry from the official 0.8.8 release. Capability flags are verified web features.
+// MOD 0.8.8 등록 경로. 실제 접근 가능 여부는 각 요청의 응답으로 표시한다.
 export const catalog = {
   "version": "0.8.8",
-  "checked": "2026-12-22",
   "sites": [
     {
       "id": "xiaoshuo.com.tw",
@@ -14,15 +13,8 @@ export const catalog = {
         "www.xiaoshuo.com.tw",
         "xiaoshuo.com.tw"
       ],
-      "availability": "browser-limit",
-      "reason": "브라우저의 직접 응답 읽기 제한",
-      "capabilities": {
-        "search": false,
-        "information": false,
-        "chapters": false,
-        "preview": false,
-        "download": false
-      }
+      "route": "address",
+      "note": "작품 주소에서 전체 공개 목차와 TXT 확인"
     },
     {
       "id": "bxwx9.org",
@@ -35,15 +27,8 @@ export const catalog = {
         "bxwx9.org",
         "www.bxwx9.org"
       ],
-      "availability": "browser-limit",
-      "reason": "브라우저의 직접 응답 읽기 제한",
-      "capabilities": {
-        "search": false,
-        "information": false,
-        "chapters": false,
-        "preview": false,
-        "download": false
-      }
+      "route": "search",
+      "note": "제목 검색·공개 작품 목록 및 다중 페이지 TXT 확인"
     },
     {
       "id": "ibiquku.com",
@@ -56,15 +41,8 @@ export const catalog = {
         "ibiquku.com",
         "www.ibiquku.com"
       ],
-      "availability": "browser-limit",
-      "reason": "브라우저의 직접 응답 읽기 제한",
-      "capabilities": {
-        "search": false,
-        "information": false,
-        "chapters": false,
-        "preview": false,
-        "download": false
-      }
+      "route": "search",
+      "note": "제목 검색·공개 작품 목록 및 다중 페이지 TXT 확인"
     },
     {
       "id": "ixunshu.net",
@@ -77,15 +55,8 @@ export const catalog = {
         "ixunshu.net",
         "www.ixunshu.net"
       ],
-      "availability": "browser-limit",
-      "reason": "브라우저의 직접 응답 읽기 제한",
-      "capabilities": {
-        "search": false,
-        "information": false,
-        "chapters": false,
-        "preview": false,
-        "download": false
-      }
+      "route": "address",
+      "note": "공개 자동 제목 검색 제한 · 작품 주소에서 목차와 TXT 확인"
     },
     {
       "id": "novelori.com",
@@ -98,15 +69,8 @@ export const catalog = {
         "novelori.com",
         "www.novelori.com"
       ],
-      "availability": "browser-limit",
-      "reason": "브라우저의 직접 응답 읽기 제한",
-      "capabilities": {
-        "search": false,
-        "information": false,
-        "chapters": false,
-        "preview": false,
-        "download": false
-      }
+      "route": "search",
+      "note": ""
     },
     {
       "id": "www.woshuge.com",
@@ -119,15 +83,8 @@ export const catalog = {
         "woshuge.com",
         "www.woshuge.com"
       ],
-      "availability": "connection-unverified",
-      "reason": "확인한 주소에서 404 응답",
-      "capabilities": {
-        "search": false,
-        "information": false,
-        "chapters": false,
-        "preview": false,
-        "download": false
-      }
+      "route": "search",
+      "note": ""
     },
     {
       "id": "freewebnovel.net",
@@ -140,15 +97,8 @@ export const catalog = {
         "freewebnovel.net",
         "www.freewebnovel.net"
       ],
-      "availability": "browser-limit",
-      "reason": "브라우저의 직접 응답 읽기 제한",
-      "capabilities": {
-        "search": false,
-        "information": false,
-        "chapters": false,
-        "preview": false,
-        "download": false
-      }
+      "route": "search",
+      "note": ""
     },
     {
       "id": "wetruyen.com",
@@ -161,15 +111,8 @@ export const catalog = {
         "wetruyen.com",
         "www.wetruyen.com"
       ],
-      "availability": "policy-link",
-      "reason": "자동 정보 수집 제한 안내 확인",
-      "capabilities": {
-        "search": false,
-        "information": false,
-        "chapters": false,
-        "preview": false,
-        "download": false
-      }
+      "route": "search",
+      "note": ""
     },
     {
       "id": "www.fanmtl.com",
@@ -182,15 +125,17 @@ export const catalog = {
         "fanmtl.com",
         "www.fanmtl.com"
       ],
-      "availability": "browser-limit",
-      "reason": "브라우저의 직접 응답 읽기 제한",
-      "capabilities": {
-        "search": false,
-        "information": false,
-        "chapters": false,
-        "preview": false,
-        "download": false
-      }
+      "route": "search",
+      "note": "",
+      "form": [
+        "https://www.fanmtl.com/e/search/index.php",
+        "keyboard",
+        {
+          "show": "title",
+          "tempid": "1",
+          "tbname": "news"
+        }
+      ]
     },
     {
       "id": "sto9.com",
@@ -203,15 +148,8 @@ export const catalog = {
         "sto9.com",
         "www.sto9.com"
       ],
-      "availability": "browser-limit",
-      "reason": "브라우저의 직접 응답 읽기 제한",
-      "capabilities": {
-        "search": false,
-        "information": false,
-        "chapters": false,
-        "preview": false,
-        "download": false
-      }
+      "route": "search",
+      "note": ""
     },
     {
       "id": "www.quanben.io",
@@ -224,15 +162,8 @@ export const catalog = {
         "quanben.io",
         "www.quanben.io"
       ],
-      "availability": "browser-limit",
-      "reason": "브라우저의 직접 응답 읽기 제한",
-      "capabilities": {
-        "search": false,
-        "information": false,
-        "chapters": false,
-        "preview": false,
-        "download": false
-      }
+      "route": "search",
+      "note": ""
     },
     {
       "id": "big5.quanben.io",
@@ -244,15 +175,8 @@ export const catalog = {
       "hosts": [
         "big5.quanben.io"
       ],
-      "availability": "browser-limit",
-      "reason": "브라우저의 직접 응답 읽기 제한",
-      "capabilities": {
-        "search": false,
-        "information": false,
-        "chapters": false,
-        "preview": false,
-        "download": false
-      }
+      "route": "search",
+      "note": ""
     },
     {
       "id": "piaotian.cc",
@@ -265,15 +189,8 @@ export const catalog = {
         "piaotian.cc",
         "www.piaotian.cc"
       ],
-      "availability": "browser-limit",
-      "reason": "브라우저의 직접 응답 읽기 제한",
-      "capabilities": {
-        "search": false,
-        "information": false,
-        "chapters": false,
-        "preview": false,
-        "download": false
-      }
+      "route": "search",
+      "note": ""
     },
     {
       "id": "novelfreely.com",
@@ -286,15 +203,8 @@ export const catalog = {
         "novelfreely.com",
         "www.novelfreely.com"
       ],
-      "availability": "browser-limit",
-      "reason": "브라우저의 직접 응답 읽기 제한",
-      "capabilities": {
-        "search": false,
-        "information": false,
-        "chapters": false,
-        "preview": false,
-        "download": false
-      }
+      "route": "search",
+      "note": ""
     },
     {
       "id": "biquge365.net",
@@ -307,15 +217,16 @@ export const catalog = {
         "biquge365.net",
         "www.biquge365.net"
       ],
-      "availability": "browser-limit",
-      "reason": "브라우저의 직접 응답 읽기 제한",
-      "capabilities": {
-        "search": false,
-        "information": false,
-        "chapters": false,
-        "preview": false,
-        "download": false
-      }
+      "route": "search",
+      "note": "",
+      "form": [
+        "https://www.biquge365.net/s.php",
+        "s",
+        {
+          "type": "articlename",
+          "submit": ""
+        }
+      ]
     },
     {
       "id": "xbiquge.info",
@@ -328,15 +239,8 @@ export const catalog = {
         "www.xbiquge.info",
         "xbiquge.info"
       ],
-      "availability": "browser-limit",
-      "reason": "브라우저의 직접 응답 읽기 제한",
-      "capabilities": {
-        "search": false,
-        "information": false,
-        "chapters": false,
-        "preview": false,
-        "download": false
-      }
+      "route": "search",
+      "note": ""
     },
     {
       "id": "truyenhoan.com",
@@ -349,15 +253,8 @@ export const catalog = {
         "truyenhoan.com",
         "www.truyenhoan.com"
       ],
-      "availability": "policy-link",
-      "reason": "자동 정보 수집 제한 안내 확인",
-      "capabilities": {
-        "search": false,
-        "information": false,
-        "chapters": false,
-        "preview": false,
-        "download": false
-      }
+      "route": "search",
+      "note": ""
     },
     {
       "id": "51shucheng.net",
@@ -370,15 +267,8 @@ export const catalog = {
         "51shucheng.net",
         "www.51shucheng.net"
       ],
-      "availability": "browser-limit",
-      "reason": "브라우저의 직접 응답 읽기 제한",
-      "capabilities": {
-        "search": false,
-        "information": false,
-        "chapters": false,
-        "preview": false,
-        "download": false
-      }
+      "route": "search",
+      "note": ""
     },
     {
       "id": "qidian.com",
@@ -391,15 +281,8 @@ export const catalog = {
         "qidian.com",
         "www.qidian.com"
       ],
-      "availability": "browser-limit",
-      "reason": "브라우저의 직접 응답 읽기 제한",
-      "capabilities": {
-        "search": false,
-        "information": false,
-        "chapters": false,
-        "preview": false,
-        "download": false
-      }
+      "route": "manual",
+      "note": ""
     },
     {
       "id": "jjwxc.net",
@@ -412,15 +295,8 @@ export const catalog = {
         "jjwxc.net",
         "www.jjwxc.net"
       ],
-      "availability": "browser-limit",
-      "reason": "브라우저의 직접 응답 읽기 제한",
-      "capabilities": {
-        "search": false,
-        "information": false,
-        "chapters": false,
-        "preview": false,
-        "download": false
-      }
+      "route": "search",
+      "note": ""
     },
     {
       "id": "fanqienovel.com",
@@ -433,15 +309,8 @@ export const catalog = {
         "fanqienovel.com",
         "www.fanqienovel.com"
       ],
-      "availability": "browser-limit",
-      "reason": "브라우저의 직접 응답 읽기 제한",
-      "capabilities": {
-        "search": false,
-        "information": false,
-        "chapters": false,
-        "preview": false,
-        "download": false
-      }
+      "route": "search",
+      "note": ""
     },
     {
       "id": "zongheng.com",
@@ -453,17 +322,12 @@ export const catalog = {
       "hosts": [
         "search.zongheng.com",
         "www.zongheng.com",
-        "zongheng.com"
+        "zongheng.com",
+        "book.zongheng.com",
+        "huayu.zongheng.com"
       ],
-      "availability": "browser-limit",
-      "reason": "브라우저의 직접 응답 읽기 제한",
-      "capabilities": {
-        "search": false,
-        "information": false,
-        "chapters": false,
-        "preview": false,
-        "download": false
-      }
+      "route": "search",
+      "note": ""
     },
     {
       "id": "17k.com",
@@ -477,15 +341,8 @@ export const catalog = {
         "search.17k.com",
         "www.17k.com"
       ],
-      "availability": "permission-unverified",
-      "reason": "검색 경로 응답 확인 · 자동 처리 이용 허용 미확인",
-      "capabilities": {
-        "search": false,
-        "information": false,
-        "chapters": false,
-        "preview": false,
-        "download": false
-      }
+      "route": "search",
+      "note": ""
     },
     {
       "id": "ciweimao.com",
@@ -498,15 +355,8 @@ export const catalog = {
         "ciweimao.com",
         "www.ciweimao.com"
       ],
-      "availability": "permission-unverified",
-      "reason": "검색 경로 응답 확인 · 자동 처리 이용 허용 미확인",
-      "capabilities": {
-        "search": false,
-        "information": false,
-        "chapters": false,
-        "preview": false,
-        "download": false
-      }
+      "route": "search",
+      "note": ""
     },
     {
       "id": "sfacg.com",
@@ -518,17 +368,11 @@ export const catalog = {
       "hosts": [
         "s.sfacg.com",
         "sfacg.com",
-        "www.sfacg.com"
+        "www.sfacg.com",
+        "book.sfacg.com"
       ],
-      "availability": "browser-limit",
-      "reason": "브라우저의 직접 응답 읽기 제한",
-      "capabilities": {
-        "search": false,
-        "information": false,
-        "chapters": false,
-        "preview": false,
-        "download": false
-      }
+      "route": "search",
+      "note": ""
     },
     {
       "id": "gongzicp.com",
@@ -541,15 +385,8 @@ export const catalog = {
         "gongzicp.com",
         "www.gongzicp.com"
       ],
-      "availability": "browser-limit",
-      "reason": "브라우저의 직접 응답 읽기 제한",
-      "capabilities": {
-        "search": false,
-        "information": false,
-        "chapters": false,
-        "preview": false,
-        "download": false
-      }
+      "route": "search",
+      "note": ""
     },
     {
       "id": "qimao.com",
@@ -562,15 +399,8 @@ export const catalog = {
         "qimao.com",
         "www.qimao.com"
       ],
-      "availability": "browser-limit",
-      "reason": "브라우저의 직접 응답 읽기 제한",
-      "capabilities": {
-        "search": false,
-        "information": false,
-        "chapters": false,
-        "preview": false,
-        "download": false
-      }
+      "route": "search",
+      "note": ""
     },
     {
       "id": "read.douban.com",
@@ -582,15 +412,8 @@ export const catalog = {
       "hosts": [
         "read.douban.com"
       ],
-      "availability": "browser-limit",
-      "reason": "브라우저의 직접 응답 읽기 제한",
-      "capabilities": {
-        "search": false,
-        "information": false,
-        "chapters": false,
-        "preview": false,
-        "download": false
-      }
+      "route": "search",
+      "note": ""
     },
     {
       "id": "popo.tw",
@@ -603,15 +426,8 @@ export const catalog = {
         "popo.tw",
         "www.popo.tw"
       ],
-      "availability": "browser-limit",
-      "reason": "브라우저의 직접 응답 읽기 제한",
-      "capabilities": {
-        "search": false,
-        "information": false,
-        "chapters": false,
-        "preview": false,
-        "download": false
-      }
+      "route": "manual",
+      "note": ""
     },
     {
       "id": "mirrorfiction.com",
@@ -624,15 +440,8 @@ export const catalog = {
         "mirrorfiction.com",
         "www.mirrorfiction.com"
       ],
-      "availability": "browser-limit",
-      "reason": "브라우저의 직접 응답 읽기 제한",
-      "capabilities": {
-        "search": false,
-        "information": false,
-        "chapters": false,
-        "preview": false,
-        "download": false
-      }
+      "route": "search",
+      "note": ""
     },
     {
       "id": "kadokado.com.tw",
@@ -645,15 +454,8 @@ export const catalog = {
         "kadokado.com.tw",
         "www.kadokado.com.tw"
       ],
-      "availability": "browser-limit",
-      "reason": "브라우저의 직접 응답 읽기 제한",
-      "capabilities": {
-        "search": false,
-        "information": false,
-        "chapters": false,
-        "preview": false,
-        "download": false
-      }
+      "route": "search",
+      "note": ""
     },
     {
       "id": "novelstar.com.tw",
@@ -665,15 +467,8 @@ export const catalog = {
       "hosts": [
         "novelstar.com.tw"
       ],
-      "availability": "connection-unverified",
-      "reason": "접속 응답 확인 시간 초과",
-      "capabilities": {
-        "search": false,
-        "information": false,
-        "chapters": false,
-        "preview": false,
-        "download": false
-      }
+      "route": "search",
+      "note": ""
     },
     {
       "id": "ncode.syosetu.com",
@@ -686,15 +481,8 @@ export const catalog = {
         "ncode.syosetu.com",
         "yomou.syosetu.com"
       ],
-      "availability": "api-registration",
-      "reason": "공식 API 이용 조건 및 등록 확인 필요",
-      "capabilities": {
-        "search": false,
-        "information": false,
-        "chapters": false,
-        "preview": false,
-        "download": false
-      }
+      "route": "search",
+      "note": ""
     },
     {
       "id": "kakuyomu.jp",
@@ -707,15 +495,8 @@ export const catalog = {
         "kakuyomu.jp",
         "www.kakuyomu.jp"
       ],
-      "availability": "browser-limit",
-      "reason": "브라우저의 직접 응답 읽기 제한",
-      "capabilities": {
-        "search": false,
-        "information": false,
-        "chapters": false,
-        "preview": false,
-        "download": false
-      }
+      "route": "search",
+      "note": ""
     },
     {
       "id": "alphapolis.co.jp",
@@ -728,15 +509,8 @@ export const catalog = {
         "alphapolis.co.jp",
         "www.alphapolis.co.jp"
       ],
-      "availability": "browser-limit",
-      "reason": "브라우저의 직접 응답 읽기 제한",
-      "capabilities": {
-        "search": false,
-        "information": false,
-        "chapters": false,
-        "preview": false,
-        "download": false
-      }
+      "route": "search",
+      "note": ""
     },
     {
       "id": "novelup.plus",
@@ -749,15 +523,8 @@ export const catalog = {
         "novelup.plus",
         "www.novelup.plus"
       ],
-      "availability": "browser-limit",
-      "reason": "브라우저의 직접 응답 읽기 제한",
-      "capabilities": {
-        "search": false,
-        "information": false,
-        "chapters": false,
-        "preview": false,
-        "download": false
-      }
+      "route": "manual",
+      "note": ""
     },
     {
       "id": "estar.jp",
@@ -770,15 +537,8 @@ export const catalog = {
         "estar.jp",
         "www.estar.jp"
       ],
-      "availability": "browser-limit",
-      "reason": "브라우저의 직접 응답 읽기 제한",
-      "capabilities": {
-        "search": false,
-        "information": false,
-        "chapters": false,
-        "preview": false,
-        "download": false
-      }
+      "route": "search",
+      "note": ""
     },
     {
       "id": "novema.jp",
@@ -791,15 +551,8 @@ export const catalog = {
         "novema.jp",
         "www.novema.jp"
       ],
-      "availability": "browser-limit",
-      "reason": "브라우저의 직접 응답 읽기 제한",
-      "capabilities": {
-        "search": false,
-        "information": false,
-        "chapters": false,
-        "preview": false,
-        "download": false
-      }
+      "route": "search",
+      "note": ""
     },
     {
       "id": "pixiv.net",
@@ -812,15 +565,8 @@ export const catalog = {
         "pixiv.net",
         "www.pixiv.net"
       ],
-      "availability": "browser-limit",
-      "reason": "브라우저의 직접 응답 읽기 제한",
-      "capabilities": {
-        "search": false,
-        "information": false,
-        "chapters": false,
-        "preview": false,
-        "download": false
-      }
+      "route": "manual",
+      "note": ""
     },
     {
       "id": "berrys-cafe.jp",
@@ -833,15 +579,8 @@ export const catalog = {
         "berrys-cafe.jp",
         "www.berrys-cafe.jp"
       ],
-      "availability": "browser-limit",
-      "reason": "브라우저의 직접 응답 읽기 제한",
-      "capabilities": {
-        "search": false,
-        "information": false,
-        "chapters": false,
-        "preview": false,
-        "download": false
-      }
+      "route": "search",
+      "note": ""
     },
     {
       "id": "munpia.com",
@@ -852,17 +591,11 @@ export const catalog = {
       "searchTemplate": "https://www.munpia.com/search?query={query}",
       "hosts": [
         "munpia.com",
-        "www.munpia.com"
+        "www.munpia.com",
+        "novel.munpia.com"
       ],
-      "availability": "browser-limit",
-      "reason": "브라우저의 직접 응답 읽기 제한",
-      "capabilities": {
-        "search": false,
-        "information": false,
-        "chapters": false,
-        "preview": false,
-        "download": false
-      }
+      "route": "search",
+      "note": ""
     },
     {
       "id": "joara.com",
@@ -875,15 +608,8 @@ export const catalog = {
         "joara.com",
         "www.joara.com"
       ],
-      "availability": "browser-limit",
-      "reason": "브라우저의 직접 응답 읽기 제한",
-      "capabilities": {
-        "search": false,
-        "information": false,
-        "chapters": false,
-        "preview": false,
-        "download": false
-      }
+      "route": "search",
+      "note": ""
     },
     {
       "id": "novelpia.com",
@@ -896,15 +622,8 @@ export const catalog = {
         "novelpia.com",
         "www.novelpia.com"
       ],
-      "availability": "browser-limit",
-      "reason": "브라우저의 직접 응답 읽기 제한",
-      "capabilities": {
-        "search": false,
-        "information": false,
-        "chapters": false,
-        "preview": false,
-        "download": false
-      }
+      "route": "search",
+      "note": ""
     },
     {
       "id": "novel.naver.com",
@@ -914,17 +633,11 @@ export const catalog = {
       "home": "https://novel.naver.com/",
       "searchTemplate": null,
       "hosts": [
-        "novel.naver.com"
+        "novel.naver.com",
+        "m.novel.naver.com"
       ],
-      "availability": "browser-limit",
-      "reason": "브라우저의 직접 응답 읽기 제한",
-      "capabilities": {
-        "search": false,
-        "information": false,
-        "chapters": false,
-        "preview": false,
-        "download": false
-      }
+      "route": "search",
+      "note": ""
     },
     {
       "id": "series.naver.com",
@@ -936,15 +649,8 @@ export const catalog = {
       "hosts": [
         "series.naver.com"
       ],
-      "availability": "browser-limit",
-      "reason": "브라우저의 직접 응답 읽기 제한",
-      "capabilities": {
-        "search": false,
-        "information": false,
-        "chapters": false,
-        "preview": false,
-        "download": false
-      }
+      "route": "search",
+      "note": ""
     },
     {
       "id": "page.kakao.com",
@@ -956,15 +662,8 @@ export const catalog = {
       "hosts": [
         "page.kakao.com"
       ],
-      "availability": "browser-limit",
-      "reason": "브라우저의 직접 응답 읽기 제한",
-      "capabilities": {
-        "search": false,
-        "information": false,
-        "chapters": false,
-        "preview": false,
-        "download": false
-      }
+      "route": "search",
+      "note": ""
     },
     {
       "id": "ridibooks.com",
@@ -977,15 +676,8 @@ export const catalog = {
         "ridibooks.com",
         "www.ridibooks.com"
       ],
-      "availability": "browser-limit",
-      "reason": "브라우저의 직접 응답 읽기 제한",
-      "capabilities": {
-        "search": false,
-        "information": false,
-        "chapters": false,
-        "preview": false,
-        "download": false
-      }
+      "route": "search",
+      "note": ""
     },
     {
       "id": "postype.com",
@@ -998,15 +690,8 @@ export const catalog = {
         "postype.com",
         "www.postype.com"
       ],
-      "availability": "browser-limit",
-      "reason": "브라우저의 직접 응답 읽기 제한",
-      "capabilities": {
-        "search": false,
-        "information": false,
-        "chapters": false,
-        "preview": false,
-        "download": false
-      }
+      "route": "search",
+      "note": ""
     },
     {
       "id": "royalroad.com",
@@ -1019,15 +704,8 @@ export const catalog = {
         "royalroad.com",
         "www.royalroad.com"
       ],
-      "availability": "browser-limit",
-      "reason": "브라우저의 직접 응답 읽기 제한",
-      "capabilities": {
-        "search": false,
-        "information": false,
-        "chapters": false,
-        "preview": false,
-        "download": false
-      }
+      "route": "search",
+      "note": ""
     },
     {
       "id": "wattpad.com",
@@ -1040,15 +718,8 @@ export const catalog = {
         "wattpad.com",
         "www.wattpad.com"
       ],
-      "availability": "permission-unverified",
-      "reason": "검색 경로 응답 확인 · 자동 수집 이용 허용 미확인",
-      "capabilities": {
-        "search": false,
-        "information": false,
-        "chapters": false,
-        "preview": false,
-        "download": false
-      }
+      "route": "search",
+      "note": ""
     },
     {
       "id": "inkitt.com",
@@ -1061,15 +732,8 @@ export const catalog = {
         "inkitt.com",
         "www.inkitt.com"
       ],
-      "availability": "browser-limit",
-      "reason": "브라우저의 직접 응답 읽기 제한",
-      "capabilities": {
-        "search": false,
-        "information": false,
-        "chapters": false,
-        "preview": false,
-        "download": false
-      }
+      "route": "search",
+      "note": ""
     },
     {
       "id": "tapas.io",
@@ -1082,15 +746,8 @@ export const catalog = {
         "tapas.io",
         "www.tapas.io"
       ],
-      "availability": "browser-limit",
-      "reason": "브라우저의 직접 응답 읽기 제한",
-      "capabilities": {
-        "search": false,
-        "information": false,
-        "chapters": false,
-        "preview": false,
-        "download": false
-      }
+      "route": "search",
+      "note": ""
     },
     {
       "id": "webnovel.com",
@@ -1103,15 +760,8 @@ export const catalog = {
         "webnovel.com",
         "www.webnovel.com"
       ],
-      "availability": "browser-limit",
-      "reason": "브라우저의 직접 응답 읽기 제한",
-      "capabilities": {
-        "search": false,
-        "information": false,
-        "chapters": false,
-        "preview": false,
-        "download": false
-      }
+      "route": "search",
+      "note": ""
     },
     {
       "id": "czbooks.net",
@@ -1124,15 +774,8 @@ export const catalog = {
         "czbooks.net",
         "www.czbooks.net"
       ],
-      "availability": "browser-limit",
-      "reason": "브라우저의 직접 응답 읽기 제한",
-      "capabilities": {
-        "search": false,
-        "information": false,
-        "chapters": false,
-        "preview": false,
-        "download": false
-      }
+      "route": "search",
+      "note": ""
     },
     {
       "id": "novelfull.com",
@@ -1145,15 +788,8 @@ export const catalog = {
         "novelfull.com",
         "www.novelfull.com"
       ],
-      "availability": "browser-limit",
-      "reason": "브라우저의 직접 응답 읽기 제한",
-      "capabilities": {
-        "search": false,
-        "information": false,
-        "chapters": false,
-        "preview": false,
-        "download": false
-      }
+      "route": "search",
+      "note": ""
     },
     {
       "id": "pinellianovel.com",
@@ -1166,15 +802,8 @@ export const catalog = {
         "pinellianovel.com",
         "www.pinellianovel.com"
       ],
-      "availability": "browser-limit",
-      "reason": "브라우저의 직접 응답 읽기 제한",
-      "capabilities": {
-        "search": false,
-        "information": false,
-        "chapters": false,
-        "preview": false,
-        "download": false
-      }
+      "route": "search",
+      "note": ""
     },
     {
       "id": "trxs.cc",
@@ -1187,15 +816,8 @@ export const catalog = {
         "trxs.cc",
         "www.trxs.cc"
       ],
-      "availability": "browser-limit",
-      "reason": "브라우저의 직접 응답 읽기 제한",
-      "capabilities": {
-        "search": false,
-        "information": false,
-        "chapters": false,
-        "preview": false,
-        "download": false
-      }
+      "route": "address",
+      "note": "공개 자동 제목 검색 제한 · 작품 주소로 목차와 TXT 확인"
     },
     {
       "id": "ttks.tw",
@@ -1208,15 +830,8 @@ export const catalog = {
         "ttks.tw",
         "www.ttks.tw"
       ],
-      "availability": "browser-limit",
-      "reason": "브라우저의 직접 응답 읽기 제한",
-      "capabilities": {
-        "search": false,
-        "information": false,
-        "chapters": false,
-        "preview": false,
-        "download": false
-      }
+      "route": "search",
+      "note": "제목 검색과 TXT 확인 · 기본 자동 요청 간격 10초"
     },
     {
       "id": "uukanshu.cc",
@@ -1229,15 +844,15 @@ export const catalog = {
         "uukanshu.cc",
         "www.uukanshu.cc"
       ],
-      "availability": "browser-limit",
-      "reason": "브라우저의 직접 응답 읽기 제한",
-      "capabilities": {
-        "search": false,
-        "information": false,
-        "chapters": false,
-        "preview": false,
-        "download": false
-      }
+      "route": "search",
+      "note": "",
+      "form": [
+        "https://uukanshu.cc/search",
+        "searchkey",
+        {
+          "searchtype": "all"
+        }
+      ]
     },
     {
       "id": "6ksu.app",
@@ -1250,15 +865,8 @@ export const catalog = {
         "6ksu.app",
         "www.6ksu.app"
       ],
-      "availability": "browser-limit",
-      "reason": "브라우저의 직접 응답 읽기 제한",
-      "capabilities": {
-        "search": false,
-        "information": false,
-        "chapters": false,
-        "preview": false,
-        "download": false
-      }
+      "route": "search",
+      "note": ""
     },
     {
       "id": "xbanxia.cc",
@@ -1271,15 +879,13 @@ export const catalog = {
         "www.xbanxia.cc",
         "xbanxia.cc"
       ],
-      "availability": "browser-limit",
-      "reason": "브라우저의 직접 응답 읽기 제한",
-      "capabilities": {
-        "search": false,
-        "information": false,
-        "chapters": false,
-        "preview": false,
-        "download": false
-      }
+      "route": "search",
+      "note": "",
+      "form": [
+        "https://www.xbanxia.cc/modules/article/search_t.php",
+        "searchkey",
+        {}
+      ]
     },
     {
       "id": "lnmtl.com",
@@ -1292,15 +898,8 @@ export const catalog = {
         "lnmtl.com",
         "www.lnmtl.com"
       ],
-      "availability": "browser-limit",
-      "reason": "브라우저의 직접 응답 읽기 제한",
-      "capabilities": {
-        "search": false,
-        "information": false,
-        "chapters": false,
-        "preview": false,
-        "download": false
-      }
+      "route": "search",
+      "note": ""
     },
     {
       "id": "mtlnovel.me",
@@ -1313,15 +912,8 @@ export const catalog = {
         "mtlnovel.me",
         "www.mtlnovel.me"
       ],
-      "availability": "browser-limit",
-      "reason": "브라우저의 직접 응답 읽기 제한",
-      "capabilities": {
-        "search": false,
-        "information": false,
-        "chapters": false,
-        "preview": false,
-        "download": false
-      }
+      "route": "search",
+      "note": ""
     },
     {
       "id": "etruyen.io",
@@ -1334,15 +926,8 @@ export const catalog = {
         "etruyen.io",
         "www.etruyen.io"
       ],
-      "availability": "browser-limit",
-      "reason": "브라우저의 직접 응답 읽기 제한",
-      "capabilities": {
-        "search": false,
-        "information": false,
-        "chapters": false,
-        "preview": false,
-        "download": false
-      }
+      "route": "address",
+      "note": "제목 검색 응답 지연 반복 · 작품 주소로 전체 공개 목차 및 TXT 확인"
     },
     {
       "id": "yeutruyen.vn",
@@ -1355,15 +940,8 @@ export const catalog = {
         "www.yeutruyen.vn",
         "yeutruyen.vn"
       ],
-      "availability": "browser-limit",
-      "reason": "브라우저의 직접 응답 읽기 제한",
-      "capabilities": {
-        "search": false,
-        "information": false,
-        "chapters": false,
-        "preview": false,
-        "download": false
-      }
+      "route": "search",
+      "note": ""
     },
     {
       "id": "die7.com",
@@ -1376,15 +954,15 @@ export const catalog = {
         "die7.com",
         "www.die7.com"
       ],
-      "availability": "browser-limit",
-      "reason": "브라우저의 직접 응답 읽기 제한",
-      "capabilities": {
-        "search": false,
-        "information": false,
-        "chapters": false,
-        "preview": false,
-        "download": false
-      }
+      "route": "search",
+      "note": "제목 검색과 공개 작품 목록 · 목차 및 TXT 확인",
+      "form": [
+        "https://die7.com/e/search/",
+        "keyboard",
+        {
+          "show": "title,ftitle,writer"
+        }
+      ]
     },
     {
       "id": "ixdzs.tw",
@@ -1397,15 +975,8 @@ export const catalog = {
         "ixdzs.tw",
         "www.ixdzs.tw"
       ],
-      "availability": "browser-limit",
-      "reason": "브라우저의 직접 응답 읽기 제한",
-      "capabilities": {
-        "search": false,
-        "information": false,
-        "chapters": false,
-        "preview": false,
-        "download": false
-      }
+      "route": "address",
+      "note": "작품 주소로 전체 목차 확인 · 제목 검색 제외"
     },
     {
       "id": "ixs7.com",
@@ -1418,15 +989,16 @@ export const catalog = {
         "ixs7.com",
         "www.ixs7.com"
       ],
-      "availability": "browser-limit",
-      "reason": "브라우저의 직접 응답 읽기 제한",
-      "capabilities": {
-        "search": false,
-        "information": false,
-        "chapters": false,
-        "preview": false,
-        "download": false
-      }
+      "route": "address",
+      "note": "작품 주소 목차 확인 · 제목 검색 제외",
+      "form": [
+        "https://www.ixs7.com/search.html",
+        "searchkey",
+        {
+          "searchtype": "all",
+          "Submit": ""
+        }
+      ]
     },
     {
       "id": "novelfull.net",
@@ -1439,15 +1011,8 @@ export const catalog = {
         "novelfull.net",
         "www.novelfull.net"
       ],
-      "availability": "browser-limit",
-      "reason": "브라우저의 직접 응답 읽기 제한",
-      "capabilities": {
-        "search": false,
-        "information": false,
-        "chapters": false,
-        "preview": false,
-        "download": false
-      }
+      "route": "address",
+      "note": "작품 주소 목차 확인 · 제목 검색 제외"
     },
     {
       "id": "www.20moon.com",
@@ -1460,15 +1025,8 @@ export const catalog = {
         "20moon.com",
         "www.20moon.com"
       ],
-      "availability": "browser-limit",
-      "reason": "브라우저의 직접 응답 읽기 제한",
-      "capabilities": {
-        "search": false,
-        "information": false,
-        "chapters": false,
-        "preview": false,
-        "download": false
-      }
+      "route": "search",
+      "note": "제목 검색 · 공개 목차 · 원문 TXT"
     },
     {
       "id": "www.10sto.com",
@@ -1481,15 +1039,8 @@ export const catalog = {
         "10sto.com",
         "www.10sto.com"
       ],
-      "availability": "browser-limit",
-      "reason": "브라우저의 직접 응답 읽기 제한",
-      "capabilities": {
-        "search": false,
-        "information": false,
-        "chapters": false,
-        "preview": false,
-        "download": false
-      }
+      "route": "search",
+      "note": "제목 검색 · 공개 목차 · 원문 TXT"
     },
     {
       "id": "qishuku.org",
@@ -1502,15 +1053,8 @@ export const catalog = {
         "qishuku.org",
         "www.qishuku.org"
       ],
-      "availability": "browser-limit",
-      "reason": "브라우저의 직접 응답 읽기 제한",
-      "capabilities": {
-        "search": false,
-        "information": false,
-        "chapters": false,
-        "preview": false,
-        "download": false
-      }
+      "route": "search",
+      "note": "제목 검색 · 공개 목차 · 원문 TXT"
     },
     {
       "id": "xbookcn.app",
@@ -1523,15 +1067,8 @@ export const catalog = {
         "www.xbookcn.app",
         "xbookcn.app"
       ],
-      "availability": "browser-limit",
-      "reason": "브라우저의 직접 응답 읽기 제한",
-      "capabilities": {
-        "search": false,
-        "information": false,
-        "chapters": false,
-        "preview": false,
-        "download": false
-      }
+      "route": "search",
+      "note": "제목 검색 · 공개 목차 · 원문 TXT"
     },
     {
       "id": "tw.hjwzw.com",
@@ -1543,15 +1080,8 @@ export const catalog = {
       "hosts": [
         "tw.hjwzw.com"
       ],
-      "availability": "browser-limit",
-      "reason": "브라우저의 직접 응답 읽기 제한",
-      "capabilities": {
-        "search": false,
-        "information": false,
-        "chapters": false,
-        "preview": false,
-        "download": false
-      }
+      "route": "search",
+      "note": "사이트 공개 제목 검색 · 전체 목차 · 회차 TXT"
     },
     {
       "id": "tw.fxnzw.com",
@@ -1563,15 +1093,42 @@ export const catalog = {
       "hosts": [
         "tw.fxnzw.com"
       ],
-      "availability": "browser-limit",
-      "reason": "브라우저의 직접 응답 읽기 제한",
-      "capabilities": {
-        "search": false,
-        "information": false,
-        "chapters": false,
-        "preview": false,
-        "download": false
-      }
+      "route": "search",
+      "note": "사이트 공개 제목 검색 · 전체 목차 · 회차 TXT"
+    }
+  ],
+  "excluded": [
+    {
+      "id": "novelzh.com",
+      "reason": "홈페이지와 제목 검색 · 응답이 다른 사이트로 반복 이동"
+    },
+    {
+      "id": "d8zw.com",
+      "reason": "두 작품에서 반복 HTTP 502/목차 불완전 · 홈페이지가 다른 사이트로 이동"
+    },
+    {
+      "id": "truyen.tamhoan.com",
+      "reason": "작품 페이지 열기 · HTTP 500 반복"
+    },
+    {
+      "id": "69shuba.com",
+      "reason": "작품 페이지 열기 · Qt 브라우저 연결 실패 반복 (HTTP 응답 없음)"
+    },
+    {
+      "id": "fanfiction.net",
+      "reason": "제목 검색과 작품 페이지 · HTTP 403 사람 확인"
+    },
+    {
+      "id": "syosetu.org",
+      "reason": "자동 조회 규칙·Qt 작품 페이지 · HTTP 403 사람 확인"
+    },
+    {
+      "id": "covenovel.com",
+      "reason": "두 작품과 홈페이지에서 사람 확인으로 공개 자동 조회 제한 반복"
+    },
+    {
+      "id": "tongquet.com",
+      "reason": "두 작품의 앞·중간·끝 공개 회차에서 대량 한자 치환이 반복됨 · 정상 본문 경로 확인 필요"
     }
   ]
 };

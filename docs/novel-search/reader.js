@@ -1,0 +1,270 @@
+import {read, translate} from './client.js';
+import {enqueue} from './downloads.js';
+import {catalog} from './catalog-088.js?v=088-web';
+
+const el = id => document.getElementById(id);
+let current;
+let episode;
+
+function link(id, url, domain) {
+  const host = new URL(url);
+  const source = catalog.sites.find(s=>s.id===domain);
+  if (host.protocol !== 'https:' || host.port || host.username || host.password || !source.hosts.includes(host.hostname))
+    throw Error('등록된 원문 사이트 주소를 확인하세요.');
+  el(id).href = host.href;
+}
+
+export function closeBook() {
+  current?.controller.abort();
+  episode?.controller.abort();
+  current = episode = null;
+  el('book').hidden = true;
+  el('toc').replaceChildren();
+  el('episode-text').textContent = '';
+  el('book-status').textContent = '';
+  el('book-link').removeAttribute('href');
+}
+
+function resetPreview() {
+  el('episode-title').textContent = '본문 미리보기';
+  el('episode-status').textContent = '목차에서 회차 제목을 누르세요.';
+  el('episode-text').textContent = '';
+  el('episode-link').hidden = el('episode-translate').hidden = true;
+}
+
+export async function openBook(work, onSave) {
+  closeBook();
+  const book = current = {controller:new AbortController(),work,onSave,rows:[],checked:new Set(),
+    seen:new Set(),links:new Set(),cursors:new Set(),complete:false};
+  const {signal} = book.controller;
+  el('book').hidden = false;
+  el('reader').hidden = el('retry-book').hidden = el('book-translate').hidden = true;
+  el('book-title').textContent = work.title || '작품 정보 확인 중';
+  el('book-byline').textContent = [work.domain,work.author].filter(Boolean).join(' · ');
+  el('synopsis').textContent = work.summary || '';
+  el('book-status').textContent = '공개 작품 정보와 목차를 불러오고 있습니다.';
+  el('from').value = el('to').value = '';
+  el('book-title').focus({preventScroll:true});
+  el('book').scrollIntoView({block:'start'});
+  resetPreview();
+  try {
+    link('book-link',work.url,work.domain);
+    const reply = await read({action:'open',domain:work.domain,work},signal);
+    if (signal.aborted) return;
+    const {info} = reply;
+    book.work = {...reply.work,url:info.canonical_url || reply.work.url,title:info.title || reply.work.title};
+    book.summary = info.description || reply.work.summary || '';
+    book.total = info.total;
+    book.lastPath = info.last_path;
+    link('book-link',book.work.url,work.domain);
+    el('book-title').textContent = book.work.title;
+    el('book-byline').textContent = [work.domain,info.author || reply.work.author,work.episodes && work.episodes+'회'].filter(Boolean).join(' · ');
+    el('synopsis').textContent = book.summary;
+    const translateButton = el('book-translate');
+    translateButton.textContent = '제목·소개 번역';
+    translateButton.disabled = translateButton.hidden = false;
+    book.status = info.notice || '';
+    if (!info.chapters.length && !info.more) {
+      book.status ||= catalog.sites.find(s=>s.id===work.domain).kind==='official'
+        ? '작품 정보 확인 완료 · 회차는 공식 연재처에서 확인하세요.' : '확인된 공개 회차가 없습니다.';
+      el('book-status').textContent = book.status;
+      return;
+    }
+    el('reader').hidden=false;
+    append(book,info);
+    // 일부 출처는 다음 회차를 직접 열어야 목차가 늘어난다. 일반 목록만 자동 전개한다.
+    if (book.cursor && !info.notice && book.cursor!==book.rows.at(-1)?.url) await more(book,true);
+  } catch (e) {
+    if (signal.aborted) return;
+    if (!work.title) el('book-title').textContent='작품 주소 확인';
+    el('book-status').textContent=e.message;
+    el('retry-book').hidden=false;
+    el('retry-book').onclick=()=>openBook(work,onSave);
+  }
+}
+
+function counts(book) {
+  el('toc-count').textContent = book.rows.length+'회 · '+book.checked.size+'개 선택';
+  el('check-all').disabled = !book.complete;
+  el('uncheck').disabled = el('save').disabled = book.checked.size===0;
+  el('from').max = el('to').max = book.rows.length;
+}
+
+// 목차 중복, 다른 작품으로의 이동, 표시된 마지막 회차 누락 시 전체 선택을 해제한다.
+function append(book, info) {
+  const {chapters, more:cursor} = info;
+  const ids = new Set(chapters.map(c=>c.id));
+  if (new Set(chapters.map(c=>c.url)).size!==chapters.length || ids.size !== chapters.length || chapters.some(c=>book.seen.has(c.id) || book.links.has(c.url)) ||
+      (cursor && (!chapters.length || book.cursors.has(JSON.stringify(cursor)))))
+    throw Error('목차가 반복되어 다음 회차를 확인할 수 없습니다.');
+  const nodes = document.createDocumentFragment();
+  for (const chapter of chapters) {
+    const number = book.rows.length + 1;
+    const row = {...chapter,number};
+    book.rows.push(row);
+    book.seen.add(row.id);
+    book.links.add(row.url);
+    const line = document.createElement('div');
+    const check = document.createElement('input');
+    check.type = 'checkbox';
+    check.setAttribute('aria-label',number+'번 '+row.title+' 선택');
+    check.onchange=()=>{
+      if (check.checked) book.checked.add(number); else book.checked.delete(number);
+      counts(book);
+    };
+    const button = document.createElement('button');
+    button.type='button';
+    button.textContent=number+'. '+row.title;
+    button.onclick=()=>preview(book,row,button);
+    line.append(check,button);
+    nodes.append(line);
+  }
+  el('toc').append(nodes);
+  book.cursor = cursor;
+  if (cursor) book.cursors.add(JSON.stringify(cursor));
+  book.complete = !cursor && info.complete!==false;
+  book.status = info.notice || '';
+  if (cursor) book.status ||= '다음 목차를 확인할 수 있습니다.';
+  else if (book.total!=null && book.total!==book.rows.length) {
+    book.complete=false;
+    book.status='전체 '+book.total+'회 중 '+book.rows.length+'회 확인';
+  } else if (book.lastPath && new URL(book.rows.at(-1).url).pathname.replace(/\/+$/,'')!==book.lastPath.replace(/\/+$/,'')) {
+    book.complete=false;
+    book.status='마지막 공개 회차를 확인하지 못했습니다.';
+  } else if (!book.complete) book.status ||= '목차 일부만 확인했습니다.';
+  el('book-status').textContent=book.status;
+  el('more').hidden=!cursor;
+  el('more').disabled=false;
+  el('more').textContent='목차 이어서 확인';
+  counts(book);
+}
+
+async function more(book, auto=false) {
+  if (book.loading) {book.loading.abort();return;}
+  book.loading=new AbortController();
+  const signal=AbortSignal.any([book.controller.signal,book.loading.signal]);
+  try {
+    do {
+    el('more').textContent='목차 불러오기 중지';
+    el('book-status').textContent='다음 목차를 불러오고 있습니다.';
+    const data=await read({action:'more',domain:book.work.domain,work:book.work,
+      previous:book.rows.at(-1) || null,cursor:book.cursor,offset:book.rows.length,lastPath:book.lastPath},signal);
+    signal.throwIfAborted();
+    append(book,data);
+    } while (auto && book.cursor && book.cursor!==book.rows.at(-1)?.url);
+  } catch (error) {
+    if (book.controller.signal.aborted) return;
+    el('book-status').textContent=signal.aborted ? '목차 불러오기를 중지했습니다.' : error.message;
+    el('more').textContent=signal.aborted ? '목차 이어서 확인' : '목차 다시 시도';
+  } finally {
+    book.loading=null;
+  }
+}
+el('more').onclick=()=>more(current,current.cursor!==current.rows.at(-1)?.url);
+
+function select(first,last) {
+  for (let n=first; n<=last; n++) {
+    current.checked.add(n);
+    el('toc').children[n-1].firstChild.checked=true;
+  }
+  el('book-status').textContent=current.status;
+  counts(current);
+}
+// 마우스로 체크 칸을 쓸어 범위를 지정한다. 터치 스크롤은 가로채지 않는다.
+let drag;
+el('toc').addEventListener('pointerdown',event=>{
+  if(event.pointerType==='mouse' && event.target.type==='checkbox' && event.button===0) {
+    drag={start:event.target,checked:!event.target.checked};
+  }
+});
+el('toc').addEventListener('pointerover',event=>{
+  const line=event.target.closest('#toc > div');
+  if (!drag || !line || !(event.buttons&1) || line.firstChild===drag.start) return;
+  for (const box of [drag.start,line.firstChild]) {
+    box.checked=drag.checked;
+    box.dispatchEvent(new Event('change'));
+  }
+});
+for (const type of ['pointerup','pointercancel','blur']) window.addEventListener(type,()=>{drag=null;});
+el('check-all').onclick=()=>select(1,current.rows.length);
+el('uncheck').onclick=()=>{
+  for (const n of current.checked) el('toc').children[n-1].firstChild.checked=false;
+  current.checked.clear();
+  counts(current);
+};
+el('select-range').onclick=()=>{
+  const a=el('from').valueAsNumber, b=el('to').valueAsNumber;
+  if (!Number.isInteger(a) || !Number.isInteger(b) || a<1 || b<a || b>current.rows.length) {
+    el('book-status').textContent='목차 순번을 1부터 '+current.rows.length+' 사이로 입력하세요.';
+    return;
+  }
+  select(a,b);
+};
+el('save').onclick=async()=>{
+  const book=current;
+  el('save').disabled=true;
+  try {
+    await enqueue(book.work,book.rows.filter(r=>book.checked.has(r.number)),book.translated?.title);
+    if (current===book) book.onSave();
+  } catch(e) {
+    if (current===book) el('book-status').textContent=e.message;
+  } finally {
+    if (current===book) counts(book);
+  }
+};
+
+async function preview(book,chapter,button) {
+  episode?.controller.abort();
+  const item=episode={controller:new AbortController()};
+  const {signal}=item.controller;
+  resetPreview();
+  el('toc').querySelector('[aria-pressed="true"]')?.setAttribute('aria-pressed','false');
+  button.setAttribute('aria-pressed','true');
+  el('episode-title').textContent=chapter.title;
+  el('episode-status').textContent='회차를 확인하고 있습니다.';
+  if (matchMedia('(max-width:820px)').matches) el('episode-title').closest('section').scrollIntoView({block:'start'});
+  try {
+    link('episode-link',chapter.url,book.work.domain);
+    el('episode-link').hidden=false;
+    item.original=await read({action:'chapter',domain:book.work.domain,work:book.work,chapter},signal,
+      status=>{if (!signal.aborted) el('episode-status').textContent=status;});
+    if (signal.aborted) return;
+    el('episode-title').textContent=item.original.title;
+    el('episode-status').textContent='';
+    el('episode-text').textContent=item.original.text;
+    el('episode-text').scrollTop=0;
+    el('episode-translate').hidden=el('episode-translate').disabled=false;
+    el('episode-translate').textContent='번역';
+  } catch(e) {
+    if (!signal.aborted) el('episode-status').textContent=e.message;
+  }
+}
+
+// 번역 실패나 선택 변경으로 원문 및 TXT 데이터가 덮이지 않게 별도로 보관한다.
+async function toggleTranslation(target, type, original, field, label) {
+  const {signal}=target.controller;
+  const button=el(type+'-translate');
+  const status=el(type+'-status');
+  button.disabled=true;
+  try {
+    if (!target.translated) {
+      status.textContent='한국어로 번역 중입니다.';
+      const title=await translate(original.title,signal);
+      const text=await translate(original.text,signal);
+      target.translated={title,text};
+    }
+    if (signal.aborted) return;
+    target.showTranslated=!target.showTranslated;
+    const shown=target.showTranslated ? target.translated : original;
+    el(type+'-title').textContent=shown.title;
+    el(field).textContent=shown.text;
+    button.textContent=target.showTranslated ? '원문 보기' : label;
+    status.textContent=target.status || '';
+  } catch {
+    if (!signal.aborted) status.textContent='번역을 가져오지 못해 원문을 유지합니다.';
+  } finally {
+    if (!signal.aborted) button.disabled=false;
+  }
+}
+el('book-translate').onclick=()=>toggleTranslation(current,'book',{title:current.work.title,text:current.summary},'synopsis','제목·소개 번역');
+el('episode-translate').onclick=()=>toggleTranslation(episode,'episode',episode.original,'episode-text','번역');

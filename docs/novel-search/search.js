@@ -1,4 +1,9 @@
-import {catalog} from './catalog-088.js';
+// 기존 링크 전용 목록이 브라우저에 남아 있어도 검색 경로가 포함된 목록을 읽는다.
+import {catalog} from './catalog-088.js?v=088-web';
+
+import {connected, read} from './client.js';
+import {openBook, closeBook} from './reader.js';
+import {initQueue} from './downloads.js';
 
 const pageSize = 20;
 const byId = id => document.getElementById(id);
@@ -24,8 +29,17 @@ const sites = catalog.sites.slice().sort((left, right) => {
   const language = regionOrder(left.region) - regionOrder(right.region);
   return kindOrder || language || collator.compare(left.name, right.name) || collator.compare(left.id, right.id);
 });
+const siteById = new Map(sites.map(site=>[site.id, site]));
 const searchLinkCount = sites.filter(site => Boolean(site.searchTemplate)).length;
-const downloadCount = sites.filter(site => site.capabilities.download).length;
+const readable = site => site.kind === 'mirror' || site.id === 'kakuyomu.jp';
+const scope = byId('scope');
+const registry = byId('registry');
+const results = byId('results');
+const stopSearch = byId('stop-search');
+const workList = byId('work-list');
+let activeSearch;
+let works = [];
+let shown = pageSize;
 const regionNames = [...new Set(sites.map(site => site.region))].sort((a, b) => regionOrder(a) - regionOrder(b));
 
 let selectedId = sites[0]?.id ?? null;
@@ -152,10 +166,11 @@ function renderDetail() {
     byId('source-link-hint').textContent = '사이트에서 직접 작품 제목을 검색할 수 있습니다.';
   }
   cap('cap-link', site.searchTemplate ? '연결 지원' : '사이트 열기', Boolean(site.searchTemplate));
-  cap('cap-search', site.capabilities.search ? '지원' : '지원 확인 안 됨', site.capabilities.search);
-  cap('cap-preview', site.capabilities.chapters && site.capabilities.preview ? '지원' : '원문 사이트 이용', site.capabilities.chapters && site.capabilities.preview);
-  cap('cap-download', site.capabilities.download ? '지원' : '지원 없음', site.capabilities.download);
-  byId('source-availability').textContent = site.reason + ' · 확인일 ' + catalog.checked;
+  cap('cap-search', {search:'공개 검색',manual:'직접 확인',address:'작품 주소 입력'}[site.route], site.route === 'search');
+  cap('cap-preview', readable(site) ? '공개 회차' : '작품 정보', readable(site));
+  cap('cap-download', readable(site) ? '공개 회차' : '원문 사이트 이용', readable(site));
+  byId('source-availability').textContent = (site.note ? 'MOD 기준 · ' + site.note + '. ' : '') +
+    (connected ? '사이트의 자동 조회 제한과 사람 확인 여부에 따라 달라질 수 있습니다.' : '검색 서버 연결 전 · 원문 링크만 이용할 수 있습니다.');
 }
 
 function createSourceRow(site) {
@@ -234,6 +249,14 @@ function parseAddress(raw) {
 }
 
 function invalidateSearch() {
+  activeSearch?.abort();
+  closeBook();
+  results.hidden = true;
+  workList.replaceChildren();
+  byId('receipt-list').replaceChildren();
+  registry.open = true;
+  works = [];
+  shown = pageSize;
   searchTerm = '';
   originalAddress = null;
   submittedInput = '';
@@ -245,11 +268,13 @@ function resetFilters() {
   kindFilter.value = 'all';
   regionFilter.value = 'all';
   routeFilter.value = 'all';
+  updateScope();
 }
 
 function clearWorkspace() {
   query.value = '';
   clearQuery.hidden = true;
+  scope.value = '';
   resetFilters();
   invalidateSearch();
   selectedId = sites[0]?.id ?? null;
@@ -275,7 +300,23 @@ for (const name of regionNames) {
   regionFilter.append(option);
 }
 byId('registry-summary').textContent = 'MOD ' + catalog.version + ' · 등록 출처 ' + sites.length + '곳 · 제목 검색 링크 ' + searchLinkCount + '곳';
-byId('download-source-count').textContent = '직접 저장 지원 출처 ' + downloadCount + '곳';
+byId('download-source-count').textContent = 'MOD 등록 미러 ' + sites.filter(s=>s.kind==='mirror').length + '곳';
+if (!connected) byId('query-hint').textContent = '검색 서버가 아직 연결되지 않았습니다. 등록된 사이트의 링크는 이용할 수 있습니다.';
+for (const s of sites) {
+  const groupId = 'group-' + s.kind + regionOrder(s.region);
+  let group = byId(groupId);
+  if (!group) {
+    group = element('optgroup');
+    group.id = groupId;
+    group.label = kindLabel(s) + ' · ' + s.region;
+    scope.append(group);
+  }
+  group.append(new Option(s.name + ' · ' + s.id, s.id));
+}
+for (const item of catalog.excluded) byId('excluded').append(element('li','',item.id+' · '+item.reason));
+byId('excluded').closest('details').hidden = !catalog.excluded.length;
+initQueue();
+
 
 form.addEventListener('submit', event => {
   event.preventDefault();
@@ -292,14 +333,18 @@ form.addEventListener('submit', event => {
     renderList();
     return;
   }
+  if (address.isAddress && value.length>400) { showStatus('작품 주소는 400자 이내로 입력하세요.',true);renderList();return; }
   if (address.isAddress) {
+    scope.value = '';
     resetFilters();
     originalAddress = address;
     selectedId = address.siteId;
     submittedInput = value;
-    showStatus('등록 출처의 원문 주소를 확인했습니다. 링크를 열어 원문 사이트로 이동하세요.');
     renderList();
-    showDetail(selectedId, true);
+    registry.open = !connected;
+    showStatus(connected ? '등록된 작품 주소를 확인합니다.' : '원문 주소를 확인했습니다. 검색 서버 연결 전입니다.');
+    if (connected) openBook({title:'',domain:address.siteId,url:address.url,via:'작품 주소 입력'}, startJob);
+    else showDetail(selectedId, true);
     return;
   }
   try {
@@ -309,10 +354,16 @@ form.addEventListener('submit', event => {
     renderList();
     return;
   }
-  searchTerm = value;
+  if (value.length>200) {
+    showStatus('작품 제목은 200자 이내로 입력하세요.',true);
+    return;
+  }
+  searchTerm = value.normalize('NFC').replace(/\s+/g,' ');
   submittedInput = value;
-  showStatus(searchLinkCount + '곳의 제목 검색 링크가 준비됐습니다. 원하는 사이트의 링크를 열어 작품을 찾으세요.');
   renderList();
+  if (!connected) return showStatus('검색 서버 연결 전입니다. 아래에서 출처별 제목 검색 링크를 이용하세요.', true);
+  const selected = scope.value ? sites.filter(s=>s.id===scope.value) : matchingSites();
+  searchWorks(searchTerm,selected);
 });
 
 query.addEventListener('input', () => {
@@ -335,7 +386,10 @@ clearQuery.addEventListener('click', () => {
 for (const control of [kindFilter, regionFilter, routeFilter]) {
   control.addEventListener('change', () => {
     page = 1;
+    scope.value = '';
+    updateScope();
     if (originalAddress) {
+      closeBook();
       originalAddress = null;
       submittedInput = '';
       showStatus('출처 필터가 변경되었습니다. 작품 주소로 이동하려면 검색을 다시 누르세요.');
@@ -370,3 +424,137 @@ for (const tab of [searchTab, downloadsTab]) {
 window.addEventListener('pagehide', clearWorkspace);
 window.addEventListener('pageshow', event => { if (event.persisted) clearWorkspace(); });
 renderList();
+
+// 검색 중 도착하는 결과는 공식 연재처를 먼저 표시한다. 늦은 이전 요청은 반영하지 않는다.
+function startJob() {
+  selectWorkspace('downloads');
+  downloadsTab.focus();
+}
+
+function updateScope() {
+  const filtered = kindFilter.value !== 'all' || regionFilter.value !== 'all' || routeFilter.value !== 'all';
+  scope.options[0].textContent = filtered ? '필터에 맞는 출처' : '전체 출처';
+}
+
+scope.addEventListener('change',()=>{
+  resetFilters();
+  invalidateSearch();
+  showStatus('');
+  renderList();
+});
+
+function drawWorks() {
+  const items = document.createDocumentFragment();
+  const current = byId('book-link').href;
+  const lastFocus = document.activeElement?.dataset?.work;
+  const start = workList.scrollTop;
+  for (const work of works.slice(0,shown)) {
+    const site = siteById.get(work.domain);
+    const btn = element('button');
+    btn.type = 'button';
+    btn.dataset.work = work.url;
+    btn.setAttribute('aria-pressed',String(!byId('book').hidden && current === work.url));
+    btn.append(element('strong','',work.title),
+      element('span','muted',[kindLabel(site),site.name,work.author,work.episodes && work.episodes+'회',work.via].filter(Boolean).join(' · ')));
+    btn.addEventListener('click',()=>{
+      for(const row of workList.children) row.setAttribute('aria-pressed',String(row===btn));
+      openBook(work,startJob);
+    });
+    items.append(btn);
+  }
+  workList.replaceChildren(items);
+  workList.scrollTop = start;
+  if (lastFocus) Array.from(workList.children).find(b=>b.dataset.work===lastFocus)?.focus({preventScroll:true});
+  byId('next-results').hidden = shown >= works.length;
+}
+
+function receipt(site, text) {
+  const row = element('li');
+  const link = element('a');
+  setLink(link,{...sourceAction(site),label:site.name});
+  row.append(link,document.createTextNode(' · '+text));
+  byId('receipt-list').append(row);
+}
+
+async function searchWorks(value,selected) {
+  const controller = activeSearch = new AbortController();
+  const signal = controller.signal;
+  const queue = selected.filter(site=>site.route==='search');
+  for (const site of selected) {
+    if (site.route!=='search') receipt(site,site.route==='manual' ? '원문 사이트에서 직접 확인' : '작품 주소를 입력하세요.');
+  }
+  results.hidden = false;
+  registry.open = false;
+  stopSearch.hidden = !queue.length;
+  byId('receipts').open = !queue.length;
+  const progress = byId('search-progress');
+  const total = queue.length;
+  progress.hidden = !total;
+  progress.max = total || 1;
+  progress.value = 0;
+  let done = 0, failed = 0;
+  byId('result-title').textContent = '검색 결과';
+  showStatus(total ? '검색 엔진을 준비하고 '+total+'곳에 작품을 조회합니다.' : '제목 자동 검색 대상이 없습니다. 출처별 검색 내역을 확인하세요.');
+  // 색인 하나의 응답 대기가 나머지 직접 검색까지 막지 않도록 두 종류를 나눠 실행한다.
+  const indexed = new Set(['zongheng.com','novelstar.com.tw','mirrorfiction.com','page.kakao.com','webnovel.com',
+    'kadokado.com.tw','novema.jp','munpia.com','berrys-cafe.jp','tapas.io','inkitt.com','joara.com',
+    'novelpia.com','novel.naver.com','read.douban.com','gongzicp.com','postype.com']);
+  const direct = queue.filter(s=>!indexed.has(s.id));
+  const index = queue.filter(s=>indexed.has(s.id));
+  async function run(pool) {
+    while (pool.length && !signal.aborted) {
+      const site = pool.shift();
+      try {
+        const update = await read({action:'search',query:value,domain:site.id},signal);
+        if (signal.aborted) return;
+        const found = update.works.filter(w=>w.title && w.domain===site.id && permittedAddress(w.url,site));
+        const state = update.state;
+        const error = ['error','restricted'].includes(state.outcome);
+        if (error) failed++;
+        receipt(site, [found.length+'건',state.direct,state.index].filter(Boolean).join(' · '));
+        if (found.length) {
+          works.push(...found);
+          works.sort((a,b)=>Number(siteById.get(a.domain).kind==='mirror')-
+            Number(siteById.get(b.domain).kind==='mirror') ||
+            Number(b.title===value)-Number(a.title===value));
+          drawWorks();
+        }
+      } catch(e) {
+        if (signal.aborted) return;
+        receipt(site,e.message);
+        failed++;
+        if (e.kind==='engine') {
+          controller.abort();
+          showStatus(e.message,true);
+          stopSearch.hidden=true;
+          return;
+        }
+      }
+      progress.value = ++done;
+      byId('result-title').textContent = '검색 결과 '+works.length+'건';
+      const notice = failed ? ' · 제한 또는 오류 '+failed+'곳' : '';
+      showStatus(done+' / '+total+'곳 확인'+notice+(done===total && !works.length ? ' · 일치하는 작품이 없습니다. 검색 내역이나 원문 링크를 확인하세요.' : ''));
+    }
+  }
+  await Promise.all([...Array.from({length:6},()=>run(direct)),run(index),run(index)]);
+  if (!signal.aborted) {
+    stopSearch.hidden = true;
+    if (!works.length) byId('receipts').open = true;
+  }
+}
+stopSearch.addEventListener('click',()=>{
+  activeSearch?.abort();
+  showStatus('검색 중지 · '+works.length+'건을 유지합니다.');
+  stopSearch.hidden = true;
+});
+byId('next-results').addEventListener('click',()=>{
+  shown+=pageSize;
+  drawWorks();
+  workList.children[shown-pageSize]?.focus();
+});
+byId('close-book').addEventListener('click',()=>{
+  closeBook();
+  const target = results.hidden ? query : byId('results');
+  target.scrollIntoView({block:'start'});
+  if (!results.hidden) drawWorks();
+});

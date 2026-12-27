@@ -1,0 +1,214 @@
+// 배포 시 connect.mjs가 지정한 한 곳에만 전송한다. 주소를 검색어에서 읽지 않는다.
+const local = ['localhost','127.0.0.1'].includes(location.hostname);
+const base = local ? location.origin : document.querySelector('meta[name="search-api"]').content;
+export const connected = Boolean(base);
+const tasks = new Map();
+const delays = new Map();
+const pending = new Map();
+let engine, counter = 0;
+
+export function setIntervalFor(domain, value) {
+  const state = pacing(domain);
+  state.manual = value;
+  state.wake?.();
+}
+
+function pacing(domain) {
+  if (!delays.has(domain)) delays.set(domain, {
+    last:0, manual:0, minimum:domain === 'ttks.tw' ? 10 : 2, until:0
+  });
+  return delays.get(domain);
+}
+
+function delay(ms, signal, state) {
+  signal.throwIfAborted();
+  return new Promise((resolve,reject)=>{
+    const timer = setTimeout(done, ms);
+    function done() {
+      clearTimeout(timer);
+      if (state) state.wake = null;
+      signal.removeEventListener('abort',done);
+      if (signal.aborted) reject(signal.reason);
+      else resolve();
+    }
+    if (state) state.wake = done;
+    signal.addEventListener('abort',done,{once:true});
+  });
+}
+
+async function post(path, data, signal) {
+  if (!connected) throw Error('검색 서버 연결 전입니다. 등록 출처 링크로 이동할 수 있습니다.');
+  return fetch(base + path, {method:'POST',credentials:'omit',redirect:'error',cache:'no-store',
+    headers:{'Content-Type':'application/json'},body:JSON.stringify(data),
+    signal:AbortSignal.any([signal,AbortSignal.timeout(27000)])});
+}
+
+// 나로우는 공식 브라우저 API를 우선 사용한다. 격리가 불가능하거나 응답이 없으면 기존 Worker를 사용한다.
+function narouDocument(address, signal) {
+  const frame = document.createElement('iframe');
+  if (!('credentialless' in frame) || address.origin !== 'https://api.syosetu.com' ||
+      address.pathname !== '/novelapi/api/') return null;
+  const key = address.searchParams.has('ncode') ? 'ncode' : 'word';
+  const value = address.searchParams.get(key);
+  if (!value) return null;
+  return new Promise(resolve => {
+    frame.hidden = true;
+    frame.credentialless = true;
+    frame.sandbox = 'allow-scripts';
+    frame.referrerPolicy = 'no-referrer';
+    frame.src = 'narou.html#' + new URLSearchParams({[key]:value});
+    const stop = () => finish(null);
+    const timer = setTimeout(stop,12000);
+    function finish(body) {
+      clearTimeout(timer);
+      signal.removeEventListener('abort',stop);
+      window.removeEventListener('message',receiveRows);
+      frame.remove();
+      resolve(body);
+    }
+    function receiveRows(event) {
+      if (event.source !== frame.contentWindow || event.origin !== 'null') return;
+      const rows = event.data;
+      if (typeof rows !== 'string' || rows.length > 1048576 || !rows.startsWith('[')) return stop();
+      const body = new TextEncoder().encode(rows);
+      finish(body.length <= 1048576 ? body : null);
+    }
+    window.addEventListener('message',receiveRows);
+    signal.addEventListener('abort',stop,{once:true});
+    document.body.append(frame);
+  });
+}
+
+async function documentReply(request, task) {
+  const {signal, notify} = task;
+  const state = pacing(request.site);
+  const robots = new URL(request.url).pathname === '/robots.txt';
+  const meta = {...request};
+  // 공개 목록은 일시적인 연결 장애만 한 차례 재시도한다. 거부·속도 제한과 폼 전송은 반복하지 않는다.
+  const chapter = task.item.action === 'chapter' && !robots;
+  const retries = chapter ? [5,6,8] : request.form ? [] : [3];
+  for (let attempt = 0;;attempt++) {
+    signal.throwIfAborted();
+    // 요청 간격은 동일 출처의 미리보기와 저장 작업 전체가 공유한다.
+    while (!robots || attempt) {
+      const wait = Math.max(state.until,state.last+1000*Math.max(state.manual,state.minimum))-Date.now();
+      if (wait <= 0) break;
+      notify?.((attempt ? '재시도 ' + attempt + '/' + retries.length + ' · ' : '') + Math.ceil(wait/1000)+'초 대기');
+      await delay(wait, signal, state);
+    }
+    if (!robots) state.last = Date.now();
+    try {
+      if (!attempt && request.site === 'syosetu.com' && !robots && !request.form) {
+        const direct = narouDocument(new URL(request.url),signal);
+        if (direct) {
+          const body = await direct;
+          signal.throwIfAborted();
+          if (body) return {meta:{...meta,status:200,mime:'application/json; charset=utf-8'},body};
+          await delay(Math.max(0,state.last + 1000*state.minimum - Date.now()),signal);
+          state.last = Date.now();
+        }
+      }
+      const reply = await post('/document',request,signal);
+      meta.status = reply.status;
+      state.minimum = Math.max(state.minimum,Number(reply.headers.get('X-Delay')) || 0);
+      if (reply.ok) {
+        meta.next = reply.headers.get('X-Next');
+        meta.mime = reply.headers.get('X-Document-Type');
+        return {meta,body:new Uint8Array(await reply.arrayBuffer())};
+      }
+      meta.error = (await reply.json().catch(()=>null))?.error || 'HTTP '+reply.status;
+      if (/사람 확인/.test(meta.error)) state.minimum = Math.max(state.minimum,10);
+      const after = reply.headers.get('Retry-After');
+      if (after) state.until = Math.max(state.until,Number.isFinite(+after) ? Date.now()+1000*Number(after) : Date.parse(after)||0);
+      if (reply.status === 429) state.until = Math.max(state.until, Date.now()+30000);
+      if (![408,429,500,502,503,504].includes(reply.status)) break;
+      if (!chapter && (reply.status === 429 || after || meta.error.includes('출처 응답'))) break;
+    } catch {
+      signal.throwIfAborted();
+      meta.status = 503;
+      meta.error = '서버 연결을 확인하세요.';
+    }
+    if (attempt >= retries.length) break;
+    state.until = Math.max(state.until, Date.now()+1000*retries[attempt]);
+  }
+  return {meta,body:new Uint8Array()};
+}
+
+// 원문 문자열을 화면에 직접 삽입하지 않고 작업자 안에서만 판독한다.
+async function receive({data}) {
+  const {id,request,result,error,kind} = data;
+  const task = tasks.get(id);
+  if (!task) return;
+  if (error) return task.finish(null,Object.assign(Error(error),{kind}));
+  if (!request) return task.finish(result);
+  const previous = pending.get(request.site) || Promise.resolve();
+  const next = previous.catch(()=>{}).then(()=>documentReply(request,task));
+  pending.set(request.site,next);
+  try {
+    const {meta,body} = await next;
+    if (tasks.has(id)) engine.postMessage({id,meta,body},[body.buffer]);
+  } catch (e) {
+    if (tasks.has(id)) task.finish(null,e);
+  } finally {
+    if (pending.get(request.site) === next) pending.delete(request.site);
+  }
+}
+
+function run(item,signal,notify) {
+  signal.throwIfAborted();
+  if (!engine) {
+    engine = new Worker(new URL('./engine/runner.js',import.meta.url));
+    engine.onmessage = receive;
+    engine.onerror = () => {
+      for (const task of tasks.values()) task.finish(null,Error('검색 엔진 파일을 확인하세요.'));
+      engine.terminate();
+      engine = null;
+    };
+  }
+  return new Promise((resolve,reject)=>{
+    const id = ++counter;
+    function finish(value, error) {
+      tasks.delete(id);
+      signal.removeEventListener('abort',stop);
+      if (error) reject(error); else resolve(value);
+    }
+    function stop() {
+      engine.postMessage({id,cancel:true});
+      finish(null,signal.reason);
+    }
+    tasks.set(id,{item,signal,notify,finish});
+    signal.addEventListener('abort',stop,{once:true});
+    engine.postMessage({id,task:item});
+  });
+}
+
+export async function read(item, signal, notify) {
+  if (!connected) throw Error('검색 서버가 연결되지 않았습니다.');
+  for (let attempt = 0;;attempt++) {
+    try { return await run(item,signal,notify); }
+    catch (e) {
+      if (e.kind !== 'encoding' || item.action !== 'chapter') throw e;
+      if (attempt === 3) throw Object.assign(e,{kind:'damaged'});
+      const wait = [5,6,8][attempt];
+      notify?.('인코딩 확인 · '+wait+'초 후 재시도');
+      await delay(wait*1000,signal);
+    }
+  }
+}
+
+export async function translate(text, signal) {
+  let output = '';
+  while (text) {
+    const newline = text.lastIndexOf('\n',3300);
+    const size = text.length <= 3300 ? text.length : (newline>1700 ? newline+1 : 3300);
+    const end = /[\uD800-\uDBFF]/.test(text[size-1]) ? size-1 : size;
+    const part = text.slice(0,end);
+    text = text.slice(end);
+    if (!part.trim()) {output+=part;continue;}
+    const response = await post('/translate',{text:part,language:'auto'},signal);
+    if (!response.ok) throw Error('번역을 가져올 수 없어 원문을 표시합니다.');
+    const data = await response.json();
+    output += data.text + (part.endsWith('\n') && !data.text.endsWith('\n') ? '\n' : '');
+  }
+  return output;
+}
