@@ -68,6 +68,20 @@ def public_html(url, domain, *, encoding='utf-8', **kwargs):
     return search._read(url, domain, limit=4*1024*1024, encoding=encoding, authorize=check)
 
 
+_mod_catalog = chapters._profile_catalog
+
+
+def browser_catalog(page, work, address, offset):
+    # 51书城의 새 목차 표시를 0.8.8이 아는 이름으로 연결한다. 기존 목차가 있으면 우선한다.
+    # 파싱된 문서 한 건에서만 처리하고 회차 주소와 작품 일치 검사는 원본과 동일하게 유지한다.
+    if work.domain == '51shucheng.net' and page.find(id='toc-list') is None:
+        catalog = page.find(cls='mulu-list-2')
+        if catalog is not None and catalog.tag == 'div' and not catalog.attrs.get('id'):
+            catalog.attrs['id'] = 'toc-list'
+    return _mod_catalog(page, work, address, offset)
+
+
+chapters._profile_catalog = browser_catalog
 search.build_opener = lambda *handlers: Relay(handlers[-1])
 search._localized_title = chinese
 search.sleep = lambda seconds: None
