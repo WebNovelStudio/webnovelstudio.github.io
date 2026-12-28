@@ -1,5 +1,8 @@
 """0.8.8의 동기식 공개 문서 판독기를 브라우저 전용 작업자로 연결한다."""
 import io
+import chapter_access
+import estar
+import web_sources
 import json
 from dataclasses import asdict, replace
 from email.message import Message
@@ -85,7 +88,8 @@ chapters._profile_catalog = browser_catalog
 search.build_opener = lambda *handlers: Relay(handlers[-1])
 search._localized_title = chinese
 search.sleep = lambda seconds: None
-chapters.public_html = public_html
+# 공개 작품 목록 검증도 브라우저의 출처별 간격과 취소 처리를 사용한다.
+chapter_access.public_html = chapters.public_html = public_html
 
 
 class Task:
@@ -114,10 +118,23 @@ def dispatch(item):
     action, domain = item['action'], item['domain']
     row = search.SOURCE_ROWS[domain]
     if action == 'search':
+        update = web_sources.find(domain, item['query'])
+        if update is not None:
+            return update
         job = search.SearchJob(item['query'], [row], BrowserWorkers())
         result = job.collect()[0]
         return asdict(result)
     work = search.Work(**item['work'])
+    if domain == estar.DOMAIN and work.domain == domain:
+        match = estar.BOOK.fullmatch(work.url)
+        if not match:
+            raise ValueError('에브리스타 작품 주소를 확인하세요.')
+        work = replace(work, url=estar.ROOT+'/'+match[1])
+        if action == 'open':
+            work, info = estar.overview(work)
+            return dict(work=asdict(work), info=asdict(info))
+        if action == 'chapter':
+            return estar.read_page(work, chapters.Chapter(**item['chapter']), item.get('page'))
     # 직접 입력은 PC판에서 회차 주소를 작품 주소로 복원하는 경로까지 사용한다.
     address = search.indexed_address(work.url, (domain,)) if action == 'open' else search.registered_work_url(work.url, (domain,))
     # 글 번호형 출처는 끝의 '/'까지 있어야 작품으로 인정한다. 회차의 상위 주소도 다시 검증한다.
@@ -132,6 +149,7 @@ def dispatch(item):
         elif not work.title:
             work, info = chapters.work_from_link(domain, work.url)
         else:
+            work = web_sources.normalize_result(work)
             info = chapters.open_work(work)
         return dict(work=asdict(work), info=asdict(info))
     if action == 'more':

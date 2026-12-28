@@ -1,4 +1,4 @@
-// MOD 0.8.8 등록 경로. 실제 접근 가능 여부는 각 요청의 응답으로 표시한다.
+// 웹에서 검색·목차·공개 본문·TXT 경로를 확인한 출처만 등록한다. 제외 기록은 검색에 사용하지 않는다.
 export const catalog = {
   "version": "0.8.8",
   "sites": [
@@ -13,8 +13,10 @@ export const catalog = {
         "www.xiaoshuo.com.tw",
         "xiaoshuo.com.tw"
       ],
-      "route": "address",
-      "note": "작품 주소에서 전체 공개 목차와 TXT 확인"
+      "route": "search",
+      "note": "사이트가 공개한 추천·최신 목록 안에서 제목을 찾습니다",
+      "readable": true,
+      "listOnly": true
     },
     {
       "id": "bxwx9.org",
@@ -28,7 +30,9 @@ export const catalog = {
         "www.bxwx9.org"
       ],
       "route": "search",
-      "note": "제목 검색·공개 작품 목록 및 다중 페이지 TXT 확인"
+      "note": "",
+      "readable": true,
+      "listOnly": false
     },
     {
       "id": "ibiquku.com",
@@ -42,7 +46,9 @@ export const catalog = {
         "www.ibiquku.com"
       ],
       "route": "search",
-      "note": "제목 검색·공개 작품 목록 및 다중 페이지 TXT 확인"
+      "note": "",
+      "readable": true,
+      "listOnly": false
     },
     {
       "id": "ixunshu.net",
@@ -50,13 +56,15 @@ export const catalog = {
       "region": "중어권",
       "kind": "mirror",
       "home": "https://ixunshu.net/",
-      "searchTemplate": "https://ixunshu.net/zhao/?keyword={query}",
+      "searchTemplate": null,
       "hosts": [
         "ixunshu.net",
         "www.ixunshu.net"
       ],
-      "route": "address",
-      "note": "공개 자동 제목 검색 제한 · 작품 주소에서 목차와 TXT 확인"
+      "route": "search",
+      "note": "사이트가 공개한 추천·최신 목록 안에서 제목을 찾습니다",
+      "readable": true,
+      "listOnly": true
     },
     {
       "id": "novelori.com",
@@ -70,21 +78,9 @@ export const catalog = {
         "www.novelori.com"
       ],
       "route": "search",
-      "note": ""
-    },
-    {
-      "id": "www.woshuge.com",
-      "name": "我书阁",
-      "region": "중어권",
-      "kind": "mirror",
-      "home": "https://www.woshuge.com/",
-      "searchTemplate": "https://www.woshuge.com/search.html?keyword={query}",
-      "hosts": [
-        "woshuge.com",
-        "www.woshuge.com"
-      ],
-      "route": "search",
-      "note": ""
+      "note": "",
+      "readable": true,
+      "listOnly": false
     },
     {
       "id": "freewebnovel.net",
@@ -98,7 +94,9 @@ export const catalog = {
         "www.freewebnovel.net"
       ],
       "route": "search",
-      "note": ""
+      "note": "",
+      "readable": true,
+      "listOnly": false
     },
     {
       "id": "wetruyen.com",
@@ -112,30 +110,9 @@ export const catalog = {
         "www.wetruyen.com"
       ],
       "route": "search",
-      "note": ""
-    },
-    {
-      "id": "www.fanmtl.com",
-      "name": "FanMTL",
-      "region": "영어권",
-      "kind": "mirror",
-      "home": "https://www.fanmtl.com/",
-      "searchTemplate": null,
-      "hosts": [
-        "fanmtl.com",
-        "www.fanmtl.com"
-      ],
-      "route": "search",
       "note": "",
-      "form": [
-        "https://www.fanmtl.com/e/search/index.php",
-        "keyboard",
-        {
-          "show": "title",
-          "tempid": "1",
-          "tbname": "news"
-        }
-      ]
+      "readable": true,
+      "listOnly": false
     },
     {
       "id": "sto9.com",
@@ -149,34 +126,9 @@ export const catalog = {
         "www.sto9.com"
       ],
       "route": "search",
-      "note": ""
-    },
-    {
-      "id": "www.quanben.io",
-      "name": "全本小说网（简体）",
-      "region": "중어권",
-      "kind": "mirror",
-      "home": "https://www.quanben.io/",
-      "searchTemplate": "https://www.quanben.io/index.php?c=book&a=search&keywords={query}",
-      "hosts": [
-        "quanben.io",
-        "www.quanben.io"
-      ],
-      "route": "search",
-      "note": ""
-    },
-    {
-      "id": "big5.quanben.io",
-      "name": "全本小說網（繁體）",
-      "region": "중어권",
-      "kind": "mirror",
-      "home": "https://big5.quanben.io/",
-      "searchTemplate": "https://big5.quanben.io/index.php?c=book&a=search&keywords={query}",
-      "hosts": [
-        "big5.quanben.io"
-      ],
-      "route": "search",
-      "note": ""
+      "note": "",
+      "readable": true,
+      "listOnly": false
     },
     {
       "id": "piaotian.cc",
@@ -190,7 +142,9 @@ export const catalog = {
         "www.piaotian.cc"
       ],
       "route": "search",
-      "note": ""
+      "note": "",
+      "readable": true,
+      "listOnly": false
     },
     {
       "id": "novelfreely.com",
@@ -204,7 +158,9 @@ export const catalog = {
         "www.novelfreely.com"
       ],
       "route": "search",
-      "note": ""
+      "note": "",
+      "readable": true,
+      "listOnly": false
     },
     {
       "id": "biquge365.net",
@@ -226,7 +182,9 @@ export const catalog = {
           "type": "articlename",
           "submit": ""
         }
-      ]
+      ],
+      "readable": true,
+      "listOnly": false
     },
     {
       "id": "xbiquge.info",
@@ -240,7 +198,9 @@ export const catalog = {
         "xbiquge.info"
       ],
       "route": "search",
-      "note": ""
+      "note": "사이트 검색 후 일치하는 항목이 없으면 공개 목록도 확인합니다",
+      "readable": true,
+      "listOnly": false
     },
     {
       "id": "truyenhoan.com",
@@ -254,7 +214,9 @@ export const catalog = {
         "www.truyenhoan.com"
       ],
       "route": "search",
-      "note": ""
+      "note": "",
+      "readable": true,
+      "listOnly": false
     },
     {
       "id": "51shucheng.net",
@@ -268,500 +230,25 @@ export const catalog = {
         "www.51shucheng.net"
       ],
       "route": "search",
-      "note": ""
-    },
-    {
-      "id": "qidian.com",
-      "name": "qidian.com",
-      "region": "중어권",
-      "kind": "official",
-      "home": "https://www.qidian.com/",
-      "searchTemplate": "https://www.qidian.com/search/?kw={query}",
-      "hosts": [
-        "qidian.com",
-        "www.qidian.com"
-      ],
-      "route": "manual",
-      "note": ""
-    },
-    {
-      "id": "jjwxc.net",
-      "name": "jjwxc.net",
-      "region": "중어권",
-      "kind": "official",
-      "home": "https://jjwxc.net/",
-      "searchTemplate": null,
-      "hosts": [
-        "jjwxc.net",
-        "www.jjwxc.net"
-      ],
-      "route": "search",
-      "note": ""
-    },
-    {
-      "id": "fanqienovel.com",
-      "name": "판치에 소설",
-      "region": "중어권",
-      "kind": "official",
-      "home": "https://fanqienovel.com/",
-      "searchTemplate": "https://fanqienovel.com/search/{query}",
-      "hosts": [
-        "fanqienovel.com",
-        "www.fanqienovel.com"
-      ],
-      "route": "search",
-      "note": ""
-    },
-    {
-      "id": "zongheng.com",
-      "name": "종횡중문망",
-      "region": "중어권",
-      "kind": "official",
-      "home": "https://zongheng.com/",
-      "searchTemplate": "https://search.zongheng.com/s?keyword={query}",
-      "hosts": [
-        "search.zongheng.com",
-        "www.zongheng.com",
-        "zongheng.com",
-        "book.zongheng.com",
-        "huayu.zongheng.com"
-      ],
-      "route": "search",
-      "note": ""
-    },
-    {
-      "id": "17k.com",
-      "name": "17k.com",
-      "region": "중어권",
-      "kind": "official",
-      "home": "https://www.17k.com/",
-      "searchTemplate": "https://search.17k.com/search.xhtml?c.st=0&c.q={query}",
-      "hosts": [
-        "17k.com",
-        "search.17k.com",
-        "www.17k.com"
-      ],
-      "route": "search",
-      "note": ""
-    },
-    {
-      "id": "ciweimao.com",
-      "name": "ciweimao.com",
-      "region": "중어권",
-      "kind": "official",
-      "home": "https://www.ciweimao.com/",
-      "searchTemplate": "https://www.ciweimao.com/get-search-book-list/0-0-0-0-0-0/%E5%85%A8%E9%83%A8/{query}/1",
-      "hosts": [
-        "ciweimao.com",
-        "www.ciweimao.com"
-      ],
-      "route": "search",
-      "note": ""
-    },
-    {
-      "id": "sfacg.com",
-      "name": "SF 경소설",
-      "region": "중어권",
-      "kind": "official",
-      "home": "https://sfacg.com/",
-      "searchTemplate": "https://s.sfacg.com/?S=1&SS=0&Key={query}",
-      "hosts": [
-        "s.sfacg.com",
-        "sfacg.com",
-        "www.sfacg.com",
-        "book.sfacg.com"
-      ],
-      "route": "search",
-      "note": ""
-    },
-    {
-      "id": "gongzicp.com",
-      "name": "gongzicp.com",
-      "region": "중어권",
-      "kind": "official",
-      "home": "https://gongzicp.com/",
-      "searchTemplate": null,
-      "hosts": [
-        "gongzicp.com",
-        "www.gongzicp.com"
-      ],
-      "route": "search",
-      "note": ""
-    },
-    {
-      "id": "qimao.com",
-      "name": "qimao.com",
-      "region": "중어권",
-      "kind": "official",
-      "home": "https://www.qimao.com/",
-      "searchTemplate": "https://www.qimao.com/search/index/?keyword={query}",
-      "hosts": [
-        "qimao.com",
-        "www.qimao.com"
-      ],
-      "route": "search",
-      "note": ""
-    },
-    {
-      "id": "read.douban.com",
-      "name": "read.douban.com",
-      "region": "중어권",
-      "kind": "official",
-      "home": "https://read.douban.com/",
-      "searchTemplate": null,
-      "hosts": [
-        "read.douban.com"
-      ],
-      "route": "search",
-      "note": ""
-    },
-    {
-      "id": "popo.tw",
-      "name": "popo.tw",
-      "region": "중어권",
-      "kind": "official",
-      "home": "https://www.popo.tw/",
-      "searchTemplate": null,
-      "hosts": [
-        "popo.tw",
-        "www.popo.tw"
-      ],
-      "route": "manual",
-      "note": ""
-    },
-    {
-      "id": "mirrorfiction.com",
-      "name": "경문학",
-      "region": "중어권",
-      "kind": "official",
-      "home": "https://www.mirrorfiction.com/",
-      "searchTemplate": null,
-      "hosts": [
-        "mirrorfiction.com",
-        "www.mirrorfiction.com"
-      ],
-      "route": "search",
-      "note": ""
-    },
-    {
-      "id": "kadokado.com.tw",
-      "name": "KadoKado",
-      "region": "중어권",
-      "kind": "official",
-      "home": "https://www.kadokado.com.tw/",
-      "searchTemplate": "https://www.kadokado.com.tw/search?keyword={query}",
-      "hosts": [
-        "kadokado.com.tw",
-        "www.kadokado.com.tw"
-      ],
-      "route": "search",
-      "note": ""
-    },
-    {
-      "id": "novelstar.com.tw",
-      "name": "원창성구",
-      "region": "중어권",
-      "kind": "official",
-      "home": "https://novelstar.com.tw/",
-      "searchTemplate": null,
-      "hosts": [
-        "novelstar.com.tw"
-      ],
-      "route": "search",
-      "note": ""
-    },
-    {
-      "id": "ncode.syosetu.com",
-      "name": "소설가가 되자 (나로우)",
-      "region": "일어권",
-      "kind": "official",
-      "home": "https://ncode.syosetu.com/",
-      "searchTemplate": "https://yomou.syosetu.com/search.php?word={query}",
-      "hosts": [
-        "ncode.syosetu.com",
-        "yomou.syosetu.com"
-      ],
-      "route": "search",
-      "note": ""
-    },
-    {
-      "id": "kakuyomu.jp",
-      "name": "카쿠요무",
-      "region": "일어권",
-      "kind": "official",
-      "home": "https://kakuyomu.jp/",
-      "searchTemplate": "https://kakuyomu.jp/search?q={query}",
-      "hosts": [
-        "kakuyomu.jp",
-        "www.kakuyomu.jp"
-      ],
-      "route": "search",
-      "note": ""
-    },
-    {
-      "id": "alphapolis.co.jp",
-      "name": "알파폴리스",
-      "region": "일어권",
-      "kind": "official",
-      "home": "https://www.alphapolis.co.jp/",
-      "searchTemplate": "https://www.alphapolis.co.jp/search?query={query}",
-      "hosts": [
-        "alphapolis.co.jp",
-        "www.alphapolis.co.jp"
-      ],
-      "route": "search",
-      "note": ""
-    },
-    {
-      "id": "novelup.plus",
-      "name": "novelup.plus",
-      "region": "일어권",
-      "kind": "official",
-      "home": "https://novelup.plus/",
-      "searchTemplate": "https://novelup.plus/search?q={query}&ai=1&length%5Bmin%5D=&length%5Bmax%5D=&point%5Bmin%5D=&point%5Bmax%5D=&point_pay%5Bmin%5D=&point_pay%5Bmax%5D=&update%5Bfrom%5D=&update%5Bto%5D=&open%5Bfrom%5D=&open%5Bto%5D=&e=&sort=1",
-      "hosts": [
-        "novelup.plus",
-        "www.novelup.plus"
-      ],
-      "route": "manual",
-      "note": ""
+      "note": "",
+      "readable": true,
+      "listOnly": false
     },
     {
       "id": "estar.jp",
-      "name": "estar.jp",
+      "name": "에브리스타",
       "region": "일어권",
       "kind": "official",
       "home": "https://estar.jp/",
-      "searchTemplate": "https://estar.jp/novels?sort=score_desc&writing=0&finished=0&tag_only=0&ex_r18=0&ex_paused=0&ex_ticket=0&is_book_p=0&awarded=0&in_selection=0&published=&keyword={query}",
+      "searchTemplate": "https://estar.jp/novels?keyword={query}",
       "hosts": [
         "estar.jp",
         "www.estar.jp"
       ],
       "route": "search",
-      "note": ""
-    },
-    {
-      "id": "novema.jp",
-      "name": "노베마",
-      "region": "일어권",
-      "kind": "official",
-      "home": "https://novema.jp/",
-      "searchTemplate": null,
-      "hosts": [
-        "novema.jp",
-        "www.novema.jp"
-      ],
-      "route": "search",
-      "note": ""
-    },
-    {
-      "id": "pixiv.net",
-      "name": "pixiv.net",
-      "region": "일어권",
-      "kind": "official",
-      "home": "https://www.pixiv.net/",
-      "searchTemplate": null,
-      "hosts": [
-        "pixiv.net",
-        "www.pixiv.net"
-      ],
-      "route": "manual",
-      "note": ""
-    },
-    {
-      "id": "berrys-cafe.jp",
-      "name": "berrys-cafe.jp",
-      "region": "일어권",
-      "kind": "official",
-      "home": "https://www.berrys-cafe.jp/",
-      "searchTemplate": null,
-      "hosts": [
-        "berrys-cafe.jp",
-        "www.berrys-cafe.jp"
-      ],
-      "route": "search",
-      "note": ""
-    },
-    {
-      "id": "munpia.com",
-      "name": "문피아",
-      "region": "한국어권",
-      "kind": "official",
-      "home": "https://www.munpia.com/",
-      "searchTemplate": "https://www.munpia.com/search?query={query}",
-      "hosts": [
-        "munpia.com",
-        "www.munpia.com",
-        "novel.munpia.com"
-      ],
-      "route": "search",
-      "note": ""
-    },
-    {
-      "id": "joara.com",
-      "name": "joara.com",
-      "region": "한국어권",
-      "kind": "official",
-      "home": "https://www.joara.com/",
-      "searchTemplate": "https://www.joara.com/search?target=subject&age_constrict=all&store=all&category=0&min_chapter=&max_chapter=&interval=&orderby=score&except_query=&except_target=&chk_finish=&word={query}&search=",
-      "hosts": [
-        "joara.com",
-        "www.joara.com"
-      ],
-      "route": "search",
-      "note": ""
-    },
-    {
-      "id": "novelpia.com",
-      "name": "novelpia.com",
-      "region": "한국어권",
-      "kind": "official",
-      "home": "https://novelpia.com/",
-      "searchTemplate": null,
-      "hosts": [
-        "novelpia.com",
-        "www.novelpia.com"
-      ],
-      "route": "search",
-      "note": ""
-    },
-    {
-      "id": "novel.naver.com",
-      "name": "novel.naver.com",
-      "region": "한국어권",
-      "kind": "official",
-      "home": "https://novel.naver.com/",
-      "searchTemplate": null,
-      "hosts": [
-        "novel.naver.com",
-        "m.novel.naver.com"
-      ],
-      "route": "search",
-      "note": ""
-    },
-    {
-      "id": "series.naver.com",
-      "name": "네이버 시리즈",
-      "region": "한국어권",
-      "kind": "official",
-      "home": "https://series.naver.com/novel/home.series",
-      "searchTemplate": "https://series.naver.com/search/search.series?t=all&fs=novel&q={query}",
-      "hosts": [
-        "series.naver.com"
-      ],
-      "route": "search",
-      "note": ""
-    },
-    {
-      "id": "page.kakao.com",
-      "name": "카카오페이지",
-      "region": "한국어권",
-      "kind": "official",
-      "home": "https://page.kakao.com/",
-      "searchTemplate": null,
-      "hosts": [
-        "page.kakao.com"
-      ],
-      "route": "search",
-      "note": ""
-    },
-    {
-      "id": "ridibooks.com",
-      "name": "리디",
-      "region": "한국어권",
-      "kind": "official",
-      "home": "https://ridibooks.com/",
-      "searchTemplate": "https://ridibooks.com/search?tab=WEBNOVEL&q={query}",
-      "hosts": [
-        "ridibooks.com",
-        "www.ridibooks.com"
-      ],
-      "route": "search",
-      "note": ""
-    },
-    {
-      "id": "postype.com",
-      "name": "postype.com",
-      "region": "한국어권",
-      "kind": "official",
-      "home": "https://www.postype.com/",
-      "searchTemplate": null,
-      "hosts": [
-        "postype.com",
-        "www.postype.com"
-      ],
-      "route": "search",
-      "note": ""
-    },
-    {
-      "id": "royalroad.com",
-      "name": "Royal Road",
-      "region": "영어권",
-      "kind": "official",
-      "home": "https://www.royalroad.com/",
-      "searchTemplate": "https://www.royalroad.com/fictions/search?title={query}",
-      "hosts": [
-        "royalroad.com",
-        "www.royalroad.com"
-      ],
-      "route": "search",
-      "note": ""
-    },
-    {
-      "id": "wattpad.com",
-      "name": "Wattpad",
-      "region": "영어권",
-      "kind": "official",
-      "home": "https://www.wattpad.com/",
-      "searchTemplate": "https://www.wattpad.com/search/{query}",
-      "hosts": [
-        "wattpad.com",
-        "www.wattpad.com"
-      ],
-      "route": "search",
-      "note": ""
-    },
-    {
-      "id": "inkitt.com",
-      "name": "inkitt.com",
-      "region": "영어권",
-      "kind": "official",
-      "home": "https://inkitt.com/",
-      "searchTemplate": null,
-      "hosts": [
-        "inkitt.com",
-        "www.inkitt.com"
-      ],
-      "route": "search",
-      "note": ""
-    },
-    {
-      "id": "tapas.io",
-      "name": "tapas.io",
-      "region": "영어권",
-      "kind": "official",
-      "home": "https://tapas.io/",
-      "searchTemplate": "https://tapas.io/search?q={query}",
-      "hosts": [
-        "tapas.io",
-        "www.tapas.io"
-      ],
-      "route": "search",
-      "note": ""
-    },
-    {
-      "id": "webnovel.com",
-      "name": "WebNovel",
-      "region": "영어권",
-      "kind": "official",
-      "home": "https://webnovel.com/",
-      "searchTemplate": null,
-      "hosts": [
-        "webnovel.com",
-        "www.webnovel.com"
-      ],
-      "route": "search",
-      "note": ""
+      "note": "무료 공개 작품만 지원합니다. 여러 페이지는 한 회차로 묶어 저장합니다",
+      "readable": true,
+      "listOnly": false
     },
     {
       "id": "czbooks.net",
@@ -775,7 +262,9 @@ export const catalog = {
         "www.czbooks.net"
       ],
       "route": "search",
-      "note": ""
+      "note": "",
+      "readable": true,
+      "listOnly": false
     },
     {
       "id": "novelfull.com",
@@ -789,7 +278,9 @@ export const catalog = {
         "www.novelfull.com"
       ],
       "route": "search",
-      "note": ""
+      "note": "",
+      "readable": true,
+      "listOnly": false
     },
     {
       "id": "pinellianovel.com",
@@ -803,7 +294,9 @@ export const catalog = {
         "www.pinellianovel.com"
       ],
       "route": "search",
-      "note": ""
+      "note": "",
+      "readable": true,
+      "listOnly": false
     },
     {
       "id": "trxs.cc",
@@ -816,8 +309,10 @@ export const catalog = {
         "trxs.cc",
         "www.trxs.cc"
       ],
-      "route": "address",
-      "note": "공개 자동 제목 검색 제한 · 작품 주소로 목차와 TXT 확인"
+      "route": "search",
+      "note": "사이트가 공개한 추천·최신 목록 안에서 제목을 찾습니다",
+      "readable": true,
+      "listOnly": true
     },
     {
       "id": "ttks.tw",
@@ -831,7 +326,9 @@ export const catalog = {
         "www.ttks.tw"
       ],
       "route": "search",
-      "note": "제목 검색과 TXT 확인 · 기본 자동 요청 간격 10초"
+      "note": "사이트의 최소 요청 간격은 10초입니다",
+      "readable": true,
+      "listOnly": false
     },
     {
       "id": "uukanshu.cc",
@@ -852,7 +349,9 @@ export const catalog = {
         {
           "searchtype": "all"
         }
-      ]
+      ],
+      "readable": true,
+      "listOnly": false
     },
     {
       "id": "6ksu.app",
@@ -866,26 +365,9 @@ export const catalog = {
         "www.6ksu.app"
       ],
       "route": "search",
-      "note": ""
-    },
-    {
-      "id": "xbanxia.cc",
-      "name": "半夏小說",
-      "region": "중어권",
-      "kind": "mirror",
-      "home": "https://www.xbanxia.cc/",
-      "searchTemplate": null,
-      "hosts": [
-        "www.xbanxia.cc",
-        "xbanxia.cc"
-      ],
-      "route": "search",
       "note": "",
-      "form": [
-        "https://www.xbanxia.cc/modules/article/search_t.php",
-        "searchkey",
-        {}
-      ]
+      "readable": true,
+      "listOnly": false
     },
     {
       "id": "lnmtl.com",
@@ -899,7 +381,9 @@ export const catalog = {
         "www.lnmtl.com"
       ],
       "route": "search",
-      "note": ""
+      "note": "",
+      "readable": true,
+      "listOnly": false
     },
     {
       "id": "mtlnovel.me",
@@ -913,7 +397,9 @@ export const catalog = {
         "www.mtlnovel.me"
       ],
       "route": "search",
-      "note": ""
+      "note": "",
+      "readable": true,
+      "listOnly": false
     },
     {
       "id": "etruyen.io",
@@ -926,8 +412,10 @@ export const catalog = {
         "etruyen.io",
         "www.etruyen.io"
       ],
-      "route": "address",
-      "note": "제목 검색 응답 지연 반복 · 작품 주소로 전체 공개 목차 및 TXT 확인"
+      "route": "search",
+      "note": "사이트 검색 후 일치하는 항목이 없으면 공개 목록도 확인합니다",
+      "readable": true,
+      "listOnly": false
     },
     {
       "id": "yeutruyen.vn",
@@ -941,7 +429,9 @@ export const catalog = {
         "yeutruyen.vn"
       ],
       "route": "search",
-      "note": ""
+      "note": "",
+      "readable": true,
+      "listOnly": false
     },
     {
       "id": "die7.com",
@@ -955,14 +445,16 @@ export const catalog = {
         "www.die7.com"
       ],
       "route": "search",
-      "note": "제목 검색과 공개 작품 목록 · 목차 및 TXT 확인",
+      "note": "",
       "form": [
         "https://die7.com/e/search/",
         "keyboard",
         {
           "show": "title,ftitle,writer"
         }
-      ]
+      ],
+      "readable": true,
+      "listOnly": false
     },
     {
       "id": "ixdzs.tw",
@@ -970,13 +462,15 @@ export const catalog = {
       "region": "중어권",
       "kind": "mirror",
       "home": "https://ixdzs.tw/",
-      "searchTemplate": "https://ixdzs.tw/bsearch?q={query}",
+      "searchTemplate": null,
       "hosts": [
         "ixdzs.tw",
         "www.ixdzs.tw"
       ],
-      "route": "address",
-      "note": "작품 주소로 전체 목차 확인 · 제목 검색 제외"
+      "route": "search",
+      "note": "공개 목록과 최신 RSS에서 제목을 찾습니다",
+      "readable": true,
+      "listOnly": true
     },
     {
       "id": "ixs7.com",
@@ -989,8 +483,8 @@ export const catalog = {
         "ixs7.com",
         "www.ixs7.com"
       ],
-      "route": "address",
-      "note": "작품 주소 목차 확인 · 제목 검색 제외",
+      "route": "search",
+      "note": "사이트 검색 후 일치하는 항목이 없으면 공개 목록도 확인합니다",
       "form": [
         "https://www.ixs7.com/search.html",
         "searchkey",
@@ -998,7 +492,9 @@ export const catalog = {
           "searchtype": "all",
           "Submit": ""
         }
-      ]
+      ],
+      "readable": true,
+      "listOnly": false
     },
     {
       "id": "novelfull.net",
@@ -1006,13 +502,15 @@ export const catalog = {
       "region": "영어권",
       "kind": "mirror",
       "home": "https://novelfull.net/",
-      "searchTemplate": "https://novelfull.net/search?keyword={query}",
+      "searchTemplate": null,
       "hosts": [
         "novelfull.net",
         "www.novelfull.net"
       ],
-      "route": "address",
-      "note": "작품 주소 목차 확인 · 제목 검색 제외"
+      "route": "search",
+      "note": "공개 목록과 사이트맵에서 영문 제목을 찾습니다",
+      "readable": true,
+      "listOnly": true
     },
     {
       "id": "www.20moon.com",
@@ -1026,7 +524,9 @@ export const catalog = {
         "www.20moon.com"
       ],
       "route": "search",
-      "note": "제목 검색 · 공개 목차 · 원문 TXT"
+      "note": "",
+      "readable": true,
+      "listOnly": false
     },
     {
       "id": "www.10sto.com",
@@ -1040,7 +540,9 @@ export const catalog = {
         "www.10sto.com"
       ],
       "route": "search",
-      "note": "제목 검색 · 공개 목차 · 원문 TXT"
+      "note": "",
+      "readable": true,
+      "listOnly": false
     },
     {
       "id": "qishuku.org",
@@ -1054,7 +556,9 @@ export const catalog = {
         "www.qishuku.org"
       ],
       "route": "search",
-      "note": "제목 검색 · 공개 목차 · 원문 TXT"
+      "note": "",
+      "readable": true,
+      "listOnly": false
     },
     {
       "id": "xbookcn.app",
@@ -1068,7 +572,9 @@ export const catalog = {
         "xbookcn.app"
       ],
       "route": "search",
-      "note": "제목 검색 · 공개 목차 · 원문 TXT"
+      "note": "",
+      "readable": true,
+      "listOnly": false
     },
     {
       "id": "tw.hjwzw.com",
@@ -1081,7 +587,9 @@ export const catalog = {
         "tw.hjwzw.com"
       ],
       "route": "search",
-      "note": "사이트 공개 제목 검색 · 전체 목차 · 회차 TXT"
+      "note": "",
+      "readable": true,
+      "listOnly": false
     },
     {
       "id": "tw.fxnzw.com",
@@ -1094,10 +602,60 @@ export const catalog = {
         "tw.fxnzw.com"
       ],
       "route": "search",
-      "note": "사이트 공개 제목 검색 · 전체 목차 · 회차 TXT"
+      "note": "",
+      "readable": true,
+      "listOnly": false
     }
   ],
   "excluded": [
+    {
+      "id": "我书阁",
+      "reason": "본문 일부만 제공되어 완전한 회차를 저장할 수 없음"
+    },
+    {
+      "id": "FanMTL",
+      "reason": "자동 조회 규칙 확인 실패 (403)"
+    },
+    {
+      "id": "全本小说网（简体）",
+      "reason": "자동 조회 규칙 확인 실패 (403)"
+    },
+    {
+      "id": "全本小說網（繁體）",
+      "reason": "자동 조회 규칙 확인 실패 (403)"
+    },
+    {
+      "id": "半夏小說",
+      "reason": "자동 조회 규칙 확인 실패 (403)"
+    },
+    {
+      "id": "소설가가 되자 (나로우)",
+      "reason": "공식 API는 제목·소개만 제공하고 회차 사이트의 자동 조회 규칙 확인 실패 (403)"
+    },
+    {
+      "id": "카쿠요무",
+      "reason": "자동 조회 규칙 확인 실패 (403)"
+    },
+    {
+      "id": "알파폴리스",
+      "reason": "공개 목차는 확인했으나 비로그인 문서에 본문이 없음"
+    },
+    {
+      "id": "novelup.plus",
+      "reason": "자동 조회 규칙 확인 실패 (202)"
+    },
+    {
+      "id": "노베마",
+      "reason": "자동 조회 규칙 확인 실패 (403)"
+    },
+    {
+      "id": "pixiv.net",
+      "reason": "자동 조회 규칙 확인 실패 (403)"
+    },
+    {
+      "id": "berrys-cafe.jp",
+      "reason": "자동 조회 규칙 확인 실패 (403)"
+    },
     {
       "id": "novelzh.com",
       "reason": "홈페이지와 제목 검색 · 응답이 다른 사이트로 반복 이동"

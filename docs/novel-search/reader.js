@@ -1,6 +1,6 @@
-import {read, translate} from './client.js?v=088-3col';
-import {enqueue} from './downloads.js?v=088-3col';
-import {catalog} from './catalog-088.js?v=088-web';
+import {read, translate} from './client.js?v=088-p7';
+import {enqueue} from './downloads.js?v=088-p7';
+import {catalog} from './catalog-088.js?v=088-p7';
 
 const el = id => document.getElementById(id);
 let current;
@@ -76,7 +76,7 @@ export async function openBook(work, onSave) {
   showArticle(false);
   el('book').scrollTop=0;
   el('close-book').hidden=false;
-  const supported=catalog.sites.find(s=>s.id===work.domain).kind==='mirror' || work.domain==='kakuyomu.jp';
+  const supported=catalog.sites.find(s=>s.id===work.domain)?.readable;
   showPane(supported ? 'toc' : 'detail');
   tocMessage('목차 확인 중',work.title || work.domain);
   el('see-book').hidden=false;

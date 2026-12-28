@@ -1,7 +1,10 @@
-import {read, setIntervalFor} from './client.js?v=088-3col';
+import {catalog} from './catalog-088.js?v=088-p7';
+import {read, setIntervalFor} from './client.js?v=088-p7';
 
 const el = id=>document.getElementById(id);
 const jobs = new Map();
+// 제외한 출처에 새 요청을 보내지 않는다. 이미 보관한 본문은 그대로 내려받을 수 있다.
+const enabled = new Set(catalog.sites.filter(s=>s.readable).map(s=>s.id));
 const active = new Map();
 const intervals = new Map();
 const cards = new Map();
@@ -125,7 +128,7 @@ function display(job) {
     state.setAttribute('role','status');
     const controls=node('div','','actions');
     const settings=node('div','','actions');
-    const label=node('label','미러 요청 간격(초) ');
+    const label=node('label','출처 요청 간격(초) ');
     const input=node('input');
     input.type='number';
     input.min=2;input.max=300;
@@ -174,7 +177,7 @@ function display(job) {
       else {job.status='중지';display(job);await persist(job);}
     });
   } else {
-    if (job.next<job.rows.length) action(controls,'이어서 저장',()=>{
+    if (job.next<job.rows.length && enabled.has(site)) action(controls,'이어서 저장',()=>{
       job.status='대기';job.notice='';job.damage=0;
       display(job);schedule(site);
     },true);
@@ -195,9 +198,9 @@ function display(job) {
   }
 }
 
-// 동일 미러의 다음 작품은 현재 작업을 중지하거나 완료한 뒤에만 시작한다.
+// 동일 출처의 다음 작품은 현재 작업을 중지하거나 완료한 뒤에만 시작한다.
 async function schedule(site) {
-  if (active.has(site)) return;
+  if (!enabled.has(site) || active.has(site)) return;
   const job=[...jobs.values()].find(j=>j.status==='대기' && j.work.domain===site);
   if (!job) return;
   const controller=new AbortController();
@@ -248,6 +251,7 @@ export function initQueue() {
     const saved=await transaction(['jobs'],'readonly',store=>store.getAll());
     for (const job of saved.sort((a,b)=>a.created-b.created)) {
       job.status=job.next===job.rows.length ? '완료' : '중지';
+      if (job.status==='중지' && !enabled.has(job.work.domain)) job.notice='등록 제외 · 기존 저장분만 이용 가능';
       jobs.set(job.id,job);
       display(job);
     }
@@ -260,6 +264,7 @@ export function initQueue() {
 }
 export async function enqueue(work, rows, translation) {
   await ready;
+  if (!enabled.has(work.domain)) throw Error('등록되지 않은 출처입니다.');
   if (!rows.length) throw Error('회차를 선택하세요.');
   const job={id:crypto.randomUUID(),created:Date.now(),work,translation,rows,next:0,skipped:[],damage:0,status:'대기',notice:''};
   await persist(job);

@@ -141,7 +141,9 @@ async function fetchDocument(request, task) {
       if (after) state.until = Math.max(state.until,Number.isFinite(+after) ? Date.now()+1000*Number(after) : Date.parse(after)||0);
       if (reply.status === 429) state.until = Math.max(state.until, Date.now()+30000);
       if (![408,429,500,502,503,504].includes(reply.status)) break;
-      if (!chapter && (reply.status === 429 || after || meta.error.includes('출처 응답'))) break;
+      const transientToc = !robots && !request.form && ['open','more'].includes(task.item.action)
+        && [502,503,504].includes(reply.status) && !/사람 확인|접근 제한/.test(meta.error);
+      if (!chapter && (reply.status === 429 || after || (meta.error.includes('출처 응답') && !transientToc))) break;
     } catch {
       signal.throwIfAborted();
       meta.status = 503;
@@ -176,7 +178,7 @@ async function receive({data}) {
 function run(item,signal,notify) {
   signal.throwIfAborted();
   if (!engine) {
-    engine = new Worker(new URL('./engine/runner.js',import.meta.url));
+    engine = new Worker(new URL('./engine/runner.js?v=088-p7',import.meta.url));
     engine.onmessage = receive;
     engine.onerror = () => {
       for (const task of tasks.values()) task.finish(null,Error('검색 엔진 파일을 확인하세요.'));
@@ -201,7 +203,36 @@ function run(item,signal,notify) {
   });
 }
 
+// 여러 페이지로 나뉜 회차는 마지막 페이지 확인 전까지 미리보기나 TXT에 내보내지 않는다.
+// 페이지별로 요청을 나눠 출처별 지연·중지·재시도와 다른 출처의 동시 저장을 유지한다.
 export async function read(item, signal, notify) {
+  const first = await readItem(item,signal,notify);
+  if (item.action !== 'chapter' || item.domain !== 'estar.jp') return first;
+  const parts = [], seen = new Set();
+  let part = first;
+  let current = Number(new URL(item.chapter.url).searchParams.get('page'));
+  let length = 0;
+  while (true) {
+    signal.throwIfAborted();
+    if (part.title !== item.chapter.title || (part.text && seen.has(part.text)))
+      throw Error('회차 제목이 다르거나 같은 페이지가 반복됩니다.');
+    if (part.text) {
+      length += part.text.length;
+      if (length > 4000000) throw Error('한 회차가 너무 깁니다. 원문 사이트에서 확인하세요.');
+      parts.push(part.text);
+      seen.add(part.text);
+    }
+    if (part.nextPage == null) break;
+    if (part.nextPage !== current + 1) throw Error('본문이 다음 페이지로 이어지지 않습니다.');
+    current = part.nextPage;
+    notify?.(current+'쪽 확인 중');
+    part = await readItem({...item,page:current},signal,notify);
+  }
+  if (!parts.length) throw Error('이 회차의 전체 본문을 확인하지 못했습니다.');
+  return {title:first.title,text:parts.join('\n\n')};
+}
+
+async function readItem(item, signal, notify) {
   if (!connected) throw Error('검색 서버가 연결되지 않았습니다.');
   for (let attempt = 0;;attempt++) {
     try { return await run(item,signal,notify); }

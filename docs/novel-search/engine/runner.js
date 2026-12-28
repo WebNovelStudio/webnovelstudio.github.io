@@ -3,12 +3,16 @@ async function init() {
   importScripts('pyodide.js', 'opencc.js');
   self.simplified = OpenCC.Converter({from:'tw',to:'cn'});
   self.traditional = OpenCC.Converter({from:'cn',to:'tw'});
-  const [py, archive, bridge] = await Promise.all([
+  const [py, archive, bridge, sources, estar] = await Promise.all([
     loadPyodide({indexURL:new URL('./', self.location.href).href}),
-    fetch('mod-088.zip'), fetch('bridge.py')
+    fetch('mod-088.zip'), fetch('bridge.py?v=088-p7'),
+    fetch('web_sources.py?v=088-p7'), fetch('estar.py?v=088-p7')
   ]);
-  if (!archive.ok || !bridge.ok) throw Error('검색 엔진 파일을 읽을 수 없습니다.');
+  if (![archive, bridge, sources, estar].every(r=>r.ok)) throw Error('검색 엔진 파일을 읽을 수 없습니다.');
   py.unpackArchive(new Uint8Array(await archive.arrayBuffer()), 'zip');
+  // PC 모듈 원본에 웹 전용 출처 처리만 덧붙인다.
+  py.FS.writeFile('estar.py',await estar.text());
+  py.FS.writeFile('web_sources.py',await sources.text());
   py.runPython(await bridge.text());
   return {step:py.globals.get('step'),release:py.globals.get('release')};
 }
