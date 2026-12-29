@@ -1,9 +1,9 @@
 // 기존 링크 전용 목록이 브라우저에 남아 있어도 검색 경로가 포함된 목록을 읽는다.
-import {catalog} from './catalog-088.js?v=089-2';
+import {catalog} from './catalog-088.js?v=089-3';
 
-import {connected, read} from './client.js?v=089-2';
-import {openBook, closeBook, showPane} from './reader.js?v=089-2';
-import {initQueue} from './downloads.js?v=089-2';
+import {connected, read} from './client.js?v=089-3';
+import {openBook, closeBook, showPane} from './reader.js?v=089-3';
+import {initQueue} from './downloads.js?v=089-3';
 
 const pageSize = 20;
 const byId = id => document.getElementById(id);
@@ -606,6 +606,7 @@ function receipt(site, text, kind='manual') {
 async function searchWorks(value,selected) {
   const controller = activeSearch = new AbortController();
   const signal = controller.signal;
+  const ranks = new Map();
   const queue = selected.filter(site=>site.route==='search');
   for (const site of selected) {
     if (site.route!=='search') receipt(site,site.route==='manual' ? '원문 사이트에서 직접 확인' : '작품 주소를 입력하세요.');
@@ -643,10 +644,11 @@ async function searchWorks(value,selected) {
         const kind=outcome(state,found.length);
         receipt(site,[found.length ? found.length+'건' : '',explain(state,kind)].filter(Boolean).join(' · '),kind);
         if (found.length) {
+          for (const entry of found) ranks.set(entry.url, update.ranks?.[entry.url] ?? 3);
           works.push(...found);
           works.sort((a,b)=>Number(siteById.get(a.domain).kind==='mirror')-
             Number(siteById.get(b.domain).kind==='mirror') ||
-            Number(b.title===value)-Number(a.title===value) ||
+            ranks.get(a.url)-ranks.get(b.url) ||
             Number(siteById.get(a.domain).pageOnly)-Number(siteById.get(b.domain).pageOnly));
           drawWorks();
         }
@@ -695,7 +697,7 @@ byId('close-book').addEventListener('click',()=>{
 });
 
 // 출처와 내역은 독서 영역을 밀어내지 않도록 별도 대화상자에서 표시한다.
-byId('receipt-note').textContent='‘공개 목록’은 사이트에서 제공하는 목록에 있는 작품만 찾습니다. ‘본문’과 ‘본문 + TXT 메뉴’는 모두 웹 도구에서 TXT 저장을 지원합니다. 보라색은 목차 위에 원문 링크가 있습니다. 청록색 ‘작품 페이지 ↗’는 원문 사이트를 새 탭으로 엽니다. 목록 밖의 작품은 작품 주소로 확인하세요. 출처 이름을 누르면 해당 사이트가 열립니다.';
+byId('receipt-note').textContent='‘공개 목록’은 사이트에서 제공하는 목록에 있는 작품만 찾습니다. ‘본문’과 ‘본문 + TXT 메뉴’는 모두 웹 도구에서 TXT 저장을 지원합니다. 보라색은 목차 위에 원문 링크가 있습니다. 원문 사이트의 TXT 제공 여부와 로그인 조건은 작품마다 다릅니다. 청록색 ‘작품 페이지 ↗’는 원문 사이트를 새 탭으로 엽니다. 목록 밖의 작품은 작품 주소로 확인하세요. 출처 이름을 누르면 해당 사이트가 열립니다.';
 byId('receipts-open').onclick=()=>receipts.showModal();
 byId('sources-open').onclick=()=>{showList();registry.showModal();};
 for(const btn of document.querySelectorAll('[data-close]'))btn.onclick=()=>btn.closest('dialog').close();

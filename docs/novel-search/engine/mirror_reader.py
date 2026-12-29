@@ -9,6 +9,7 @@ import chapter_sources as cs
 import search_sources as ss
 from chapter_integrity import validate_episode
 from public_documents import Page, chapter_text, locate, matching, plain_text, require_document_order
+from web_sources import collect_titles, title_rank
 from mirror_routes import ROUTES, FAMILY, ARTICLES, local, origin
 
 
@@ -93,9 +94,8 @@ def _home(domain, stamp, path='/'):
 
 def search(domain, query):
     r=ROUTES[domain]
-    matches=[]
-    if r.search:
-        term=ss._localized_title(query,domain in ('sto55.com','jpxs123.com'))
+
+    def find(term):
         request=origin(domain)+r.search.replace('{query}',quote(term,safe=''))
         # 구형 검색 폼은 글자를 GB 계열로 받아 UTF-8 요청이면 빈 목록이 나온다.
         codec='gb18030' if domain in ('qbtr.cc','jpxs123.com','wkzw.org') else 'utf-8'
@@ -103,10 +103,12 @@ def search(domain, query):
         page, address=_fetch(domain,request,form)
         # 文客中文 등은 검색 결과가 한 건이면 작품 화면으로 곧바로 이동한다.
         direct=_name(page,domain) if _key(domain,address) else ''
-        if direct and ss.matches(direct,query):
-            matches=[ss.Work(direct,address,domain,'사이트 공개 검색')]
-        else:
-            matches=[w for w in _titles(domain,page,address) if ss.matches(w.title,query)]
+        if direct and ss.matches(direct,term):
+            return [ss.Work(direct,address,domain,'사이트 공개 검색')]
+        return [w for w in _titles(domain,page,address) if ss.matches(w.title,term)]
+
+    matches = collect_titles(query, find, domain in ('sto55.com','jpxs123.com'),
+                             lambda w: _key(domain, w.url) or w.url) if r.search else []
     # 검색 메뉴가 비로그인으로 열리지 않는 사이트와 검색 결과가 비어 있는 경우에만 공개 목록을 이용한다.
     limited=not matches
     if limited:
@@ -116,7 +118,7 @@ def search(domain, query):
         # 검색 폼은 세션을 요구하므로 공개 순위에 표시된 작품도 대조한다.
         matches=[replace(w,via='공개 순위') for w in _home(domain,int(monotonic()//600),'/paihangbang.html')
                  if ss.matches(w.title,query)]
-    matches.sort(key=lambda w:ss.title_key(w.title)!=ss.title_key(query))
+    matches.sort(key=lambda w: title_rank(w.title, query))
     outcome='found' if matches else 'empty'
     return dict(works=[asdict(w) for w in matches[:60]],state=dict(
         outcome=('limited-' if limited else '')+outcome,direct_outcome=outcome,
@@ -284,27 +286,37 @@ def _body(page,domain,has_next):
         text=re.sub(r'(?m)^\s*本章節來源于思兔yuedu\s*$','',text)
     if re.search(r'登录后阅读|本章为付费|需要订阅|本章内容未完|验证后继续|本章节为VIP',text,re.I):
         raise ValueError('로그인 없이 온전한 본문을 읽을 수 없습니다.')
-    if domain=='zwkan.cc':
+    if domain in ('zwkan.cc','motiexs.com'):
         # 매번 다른 장식 기호가 붙는 안내와 본문 중간 광고를 분리한다.
         if '本章未完，点下一页继续阅读' in text and not has_next:
             raise ValueError('본문에 안내된 다음 페이지 링크가 없습니다.')
-        name = r'[zｚ][wｗ][kｋ][aａ][nｎ]'
-        host = name + r'[.．][cｃ][cｃ]'
-        tail = r'\(' + name + r'\)[•·.]\([cｃ][cｃ]\)'
+        name = r'[zｚ][wｗ][kｋ][aａ][nｎ]' if domain=='zwkan.cc' else r'[mｍ][oｏ][tｔ][iｉ][eｅ][xｘ][sｓ]'
+        suffix = r'[cｃ][cｃ]' if domain=='zwkan.cc' else r'[cｃ][oｏ][mｍ]'
+        host = name + r'[.．]' + suffix
+        tail = r'\(' + name + r'\)[•·.]\(' + suffix + r'\)'
+        # 문장 안 광고의 첫 장식 한 글자부터 사이트 표기 끝까지만 지운다. 인접한 인용부호와 말줄임표는 보존한다.
+        # 광고의 앞쪽 도메인 대신 장식된 사이트 이름만 붙는 변형도 있다.
+        brand=(r'中.{0,3}文.{0,3}看，看.{0,3}中.{0,3}文' if domain=='zwkan.cc'
+               else r'磨.{0,3}铁.{0,3}小.{0,3}说')
+        short=(r'[^一-龥\s，。！？、“”‘’…()\[\]][(（]\[?'+brand+r'\]?[)）]'
+               r'.{0,65}?看最新章节.{0,5}?完整章节.{0,5}?'+tail)
+        inline=(r'[^一-龥\s，。！？、“”‘’…()\[\]](?:[（(][^()\n]{1,32}[)）][^一-龥\s，。！？、“”‘’…]{0,2})?'
+                r'[(\[]{1,3}'+host+r'[)\]]{1,3}.{0,65}?看最新章节.{0,5}?完整章节.{0,5}?'+tail)
         cleaned=[]
         for line in text.splitlines():
             if re.fullmatch(r'(?:.{1,90}提醒您[：:])?本章未完，点下一页继续阅读。>*',line):
                 continue
             if re.fullmatch(tail,line) or re.fullmatch(r'《.+?》[,，](?:牢记网址|记住网址|本文网址)[:：](?:www\.)?zwkan\.cc',line):
                 continue
+            if re.search(tail,line) and not re.search(host,line):
+                line=re.sub(short,'',line)
             if re.search(host,line):
                 # 사이트가 문단 사이에 무작위로 삽입하는 ‘작가 알림’과 ‘도메인 안내’다.
                 if ('完整章节' in line and '看最新章节' in line and
                         not re.search(tail,line) and re.fullmatch(r'.{0,250}完整章节.{0,3}',line)):
                     continue
-                # 마침표나 쉼표 앞뒤의 본문은 유지한다.
-                line=re.sub(r'[^一-龥\s，。！？、“”]{1,6}(?:[（(][^()\n]{0,30}[)）])?'
-                            r'[^一-龥\s，。！？、“”]{0,6}'+host+r'.{1,95}?完整章节.{0,5}?'+tail, '',line)
+                line=re.sub(inline,'',line)
+            line=re.sub(r'(?<=[，。！？：；、”’]) +(?=[一-龥“‘])','',line)
             if re.search(name,line) or '下一页继续阅读' in line or '完整章节' in line and '看最新章节' in line:
                 raise ValueError('회차 안에서 본문과 사이트 안내를 구분하지 못했습니다.')
             cleaned.append(line)
@@ -344,6 +356,19 @@ def read_chapter(work,chapter,key):
             raise ValueError('목차와 본문의 회차 제목이 다릅니다.')
         targets={a for a,t in _links(page.root,url) if t in ('下一页','下一頁','下页','下頁')}
         text=_body(page,d,bool(targets))
+        if d=='xbiquge345.com':
+            # 한 HTML에 여러 쪽이 합쳐져 있다. 같은 회차 제목과 전체 쪽 순서를 확인하고 안내만 걷어낸다.
+            marker=r'(?:（本章未完，请点击下一页继续阅读）)?([^\n]{1,160}?)\(第(\d+)/(\d+)页\)'
+            pages=list(re.finditer('^'+marker+'$',text,re.M))
+            if pages:
+                if any(ss.title_key(m[1])!=ss.title_key(heading) or int(m[2])!=k or int(m[3])!=len(pages)
+                       for k,m in enumerate(pages,1)):
+                    raise ValueError('회차의 페이지 순서를 확인하지 못했습니다.')
+                text=re.sub('^'+marker+'$', '',text,flags=re.M).strip()
+        if d=='biquge78.cc':
+            # 이 사이트의 일부 문장 부호는 HTML에서 두 번 이스케이프되어 있다.
+            text=text.replace('&#039;',"'").replace('&quot;','"')
+            text=re.sub(r'\n+&gt;\s*$', '',text)
         # 같은 페이지의 반복과 이전 쪽 끝 문단이 새 쪽에 다시 붙는 현상을 구별한다.
         if parts and len(last:=parts[-1].splitlines()[-1].strip())>=40 and last==text.split('\n',1)[0].strip():
             raise ValueError('페이지 경계에서 같은 문단이 중복됩니다.')
@@ -352,8 +377,8 @@ def read_chapter(work,chapter,key):
         parts.append(text)
         # 다른 회차의 ‘다음 장’은 따라가지 않는다. 현재 회차의 실제 다음 쪽 링크만 허용한다.
         if d=='95kxs.net' and targets:
-            # 이 출처의 ‘다음 페이지’는 다른 회차를 가리키기도 한다. 작품 안의 독립된 회차만 제외한다.
-            targets={v for v in targets if not (v!=base and local(v,d) and
+            # 이 출처의 ‘다음 페이지’는 다른 회차를 가리키기도 한다. 마지막 회차는 작품 소개로 돌아간다.
+            targets={v for v in targets if v!=work.url and not (v!=base and local(v,d) and
                      (hit:=re.fullmatch(ROUTES[d].episode,urlsplit(v).path)) and hit[1]==key)}
         if not targets:
             if total and n!=total or re.search(r'本章未完|下[一页頁]+继续阅读',text[-160:]):

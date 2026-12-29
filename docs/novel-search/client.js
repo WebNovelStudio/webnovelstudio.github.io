@@ -1,4 +1,4 @@
-import {catalog} from './catalog-088.js?v=089-2';
+import {catalog} from './catalog-088.js?v=089-3';
 // 배포 시 connect.mjs가 지정한 한 곳에만 전송한다. 주소를 검색어에서 읽지 않는다.
 const local = ['localhost','127.0.0.1'].includes(location.hostname);
 const base = local ? location.origin : document.querySelector('meta[name="search-api"]').content;
@@ -37,11 +37,28 @@ function delay(ms, signal, state) {
   });
 }
 
+// 한 탭의 검색·저장 요청이 겹쳐도 Worker의 분당 한도에 여유를 둔다.
+const sent = [];
 async function post(path, data, signal) {
   if (!connected) throw Error('검색 서버 연결 전입니다. 등록 출처 링크로 이동할 수 있습니다.');
+  for (;;) {
+    signal.throwIfAborted();
+    const now = Date.now();
+    while (sent.length && sent[0] <= now - 61000) sent.shift();
+    if (sent.length < 165) {
+      sent.push(now);
+      if (path==='/document' && new URL(data.url).pathname!=='/robots.txt') {
+        const state=pacing(data.site);
+        state.last=now;
+        if (data.renderSlots) state.lastCanvas=now;
+      }
+      break;
+    }
+    await delay(Math.max(1,sent[0]+61000-now),signal);
+  }
   return fetch(base + path, {method:'POST',credentials:'omit',redirect:'error',cache:'no-store',
     headers:{'Content-Type':'application/json'},body:JSON.stringify(data),
-    signal:AbortSignal.any([signal,AbortSignal.timeout(27000)])});
+    signal:AbortSignal.any([signal,AbortSignal.timeout(data.renderSlots ? 42000 : 27000)])});
 }
 
 // 나로우는 공식 브라우저 API를 우선 사용한다. 격리가 불가능하거나 응답이 없으면 기존 Worker를 사용한다.
@@ -111,7 +128,9 @@ async function fetchDocument(request, task) {
     signal.throwIfAborted();
     // 요청 간격은 동일 출처의 미리보기와 저장 작업 전체가 공유한다.
     while (!robots || attempt) {
-      const wait = Math.max(state.until,state.last+1000*Math.max(state.manual,state.minimum))-Date.now();
+      // 무료 화면 판독 요청이 연달아 도착해도 같은 출처에서 분당 3건을 넘기지 않는다.
+      const nextCanvas = request.renderSlots && state.lastCanvas ? state.lastCanvas+23000 : 0;
+      const wait = Math.max(nextCanvas,state.until,state.last+1000*Math.max(state.manual,state.minimum))-Date.now();
       if (wait <= 0) break;
       notify?.((attempt ? '재시도 ' + attempt + '/' + retries.length + ' · ' : '') + Math.ceil(wait/1000)+'초 대기');
       await delay(wait, signal, state);
@@ -128,6 +147,7 @@ async function fetchDocument(request, task) {
           state.last = Date.now();
         }
       }
+      if (request.renderSlots) notify?.('캔버스 문장을 원문과 다시 대조하고 있습니다.');
       const reply = await post('/document',request,signal);
       meta.status = reply.status;
       state.minimum = Math.max(state.minimum,Number(reply.headers.get('X-Delay')) || 0);
@@ -162,7 +182,7 @@ let recognizer, idleTimer, pendingOCR=Promise.resolve();
 function recognize(bytes,language,signal) {
   signal.throwIfAborted();
   clearTimeout(idleTimer);
-  recognizer ||= new Worker(new URL('./engine/ocr/recognize.js?v=089-2',import.meta.url));
+  recognizer ||= new Worker(new URL('./engine/ocr/recognize.js?v=089-3',import.meta.url));
   return new Promise(resolve=>{
     const timer=setTimeout(stop,45000);
     function stop(){finish('',true);}
@@ -231,7 +251,7 @@ async function receive({data}) {
 function run(item,signal,notify) {
   signal.throwIfAborted();
   if (!engine) {
-    engine = new Worker(new URL('./engine/runner.js?v=089-2',import.meta.url));
+    engine = new Worker(new URL('./engine/runner.js?v=089-3',import.meta.url));
     engine.onmessage = receive;
     engine.onerror = () => {
       for (const task of tasks.values()) task.finish(null,Error('검색 엔진 파일을 확인하세요.'));

@@ -82,6 +82,59 @@ def _public_matches(domain, query):
     return found
 
 
+# 원문 표기는 유지한다. 제목 검색의 우선순위만 정하고 작품·회차 일치 검사는 바꾸지 않는다.
+def title_rank(title, query):
+    key, name = ss.title_key(query), ss.title_key(title)
+    if not key:
+        return 4
+    if name == key:
+        return 0
+    if any(ss.title_key(tail) == key for tail in re.split(r'[:：﹕]', title)[1:]):
+        return 1
+    return 2 if name.startswith(key) else 3 if key in name else 4
+
+
+def collect_titles(query, fetch, traditional=False, identity=lambda work: work.url):
+    # 한 표기에만 있는 작품도 남긴다. 입력한 한자와 변환한 두 표기가 모두 다르면 원문도 보존한다.
+    terms = [query]
+    if re.search(r'[\u3400-\u9fff]', query):
+        terms = list(dict.fromkeys((ss._localized_title(query, traditional),
+                                    ss._localized_title(query, not traditional), query)))
+    found, failure = {}, None
+    for term in terms:
+        try:
+            rows = fetch(term)
+        except ss.SourceBlocked:
+            if not found:
+                raise
+            break
+        except (OSError, ValueError, ss.HTTPException) as error:
+            failure = error
+            if getattr(error, 'code', None) in (401, 403, 429, 451):
+                break
+            continue
+        for work in rows:
+            k = identity(work)
+            if k not in found or title_rank(work.title, query) < title_rank(found[k].title, query):
+                found[k] = work
+    if not found and failure:
+        raise failure
+    return sorted(found.values(), key=lambda work: title_rank(work.title, query))
+
+
+def _direct_titles(query, domain):
+    row = ss.SOURCE_ROWS[domain]
+    script = ss.LANGUAGE_CODES.get(row.get('region'))
+    profile = ss.PROFILES.get(domain)
+    if (script not in ('zh-Hans', 'zh-Hant') or row.get('feed') or
+            profile and profile.search == row.get('home')):
+        return ss._direct_search(query, domain)
+    return collect_titles(query, lambda term: ss._direct_search(term, domain), script == 'zh-Hant')
+
+
+ss.direct_search = _direct_titles
+
+
 def find(domain, query):
     limited = domain in LISTS
     if domain == estar.DOMAIN:
@@ -183,6 +236,16 @@ def _text(page, domain):
     title, text = _chapter_text(page, domain)
     if domain in ARTICLES:
         text = re.sub(r'^第[（(]\d+/\d+[)）]页\s*|\s*第[（(]\d+/\d+[)）]页$', '', text).strip()
+    elif domain == 'xiaoshuo.com.tw':
+        text = re.sub(r'^一秒記住【棉花糖小說網[^】\n]{0,80}】，為您提供精彩小說閱讀。\s*', '', text)
+    elif domain == 'ixunshu.net':
+        text = re.sub(r'\n+爱寻书为广大书友们提供好看的网络小说全文免费在线阅读，[^\n]*\s+'
+                      r'如果您觉得《[^\n]{1,180}》小说很精彩的话，[^\n]*\s+'
+                      r'（\s*本书网址：https://ixunshu[.]net/xs/\d+\s*）\s*$', '', text)
+    elif domain == 'mtlnovel.me':
+        text = re.sub(r'\bUU reading www[.]uukanshu[.]\s*com\s*', '', text, flags=re.I)
+    elif domain == 'etruyen.io':
+        text = re.sub(r'(?m)^Đọc truyện full tại https?://etruyen[.]io/?[ \t]*$', '', text).strip()
     elif domain == 'ixs7.com':
         text = re.sub(r'\n+投推荐票上一章章节目录下一章加入书签返回书架\s*$', '', text).strip()
     elif domain == 'novelfull.com':

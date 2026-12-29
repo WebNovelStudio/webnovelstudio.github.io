@@ -1,6 +1,6 @@
-import {read, translate} from './client.js?v=089-2';
-import {enqueue} from './downloads.js?v=089-2';
-import {catalog} from './catalog-088.js?v=089-2';
+import {read, translate} from './client.js?v=089-3';
+import {enqueue} from './downloads.js?v=089-3';
+import {catalog} from './catalog-088.js?v=089-3';
 
 const el = id => document.getElementById(id);
 let current;

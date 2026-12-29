@@ -97,7 +97,19 @@ def _props(raw):
             pairs[name.lower().strip()]=value.lower().replace('!important','').strip()
     return pairs
 
-def _rules(page):
+def _rules(page,article):
+    # 페이지의 공통 스타일 중 본문과 조상 요소에는 적용될 수 없는 선택자를 먼저 거른다.
+    tags,ids,classes=set(),set(),set()
+    def remember(node):
+        tags.add(node.tag)
+        ids.add(node.attrs.get('id'))
+        classes.update((node.attrs.get('class') or '').split())
+    for node in article.nodes():
+        remember(node)
+    node=article.parent
+    while node:
+        remember(node)
+        node=node.parent
     result=[]
     for style in dom.matching(page.root.nodes(),'style'):
         css=dom._CSS_COMMENT.sub('',''.join(s for s in style.children if isinstance(s,str))[:100000])
@@ -108,6 +120,11 @@ def _rules(page):
                 seq=selector.replace('>',' > ').strip().split()
                 if not seq or len(seq)>9 or '>' in (seq[0],seq[-1]):continue
                 if all(x=='>' or dom._SELECTOR.fullmatch(x) for x in seq):
+                    tag,identity,names=dom._SELECTOR.fullmatch(seq[-1]).groups()
+                    if tag and tag not in tags or identity and identity not in ids:
+                        continue
+                    if names and not classes.issuperset(names[1:].split('.')):
+                        continue
                     result.append(((selector.count('#'),selector.count('.'),len(seq)),seq,props))
                     if len(result)>350:raise ValueError('본문의 표시 규칙이 너무 많습니다.')
     return sorted(result,key=lambda r:r[0])
@@ -146,7 +163,7 @@ def _image(node,recognize):
 
 def arrange(page,article,recognize,mark,*,revealed=()):
     if not article or getattr(article,'wns_ready',False):return
-    rules=_rules(page)
+    rules=_rules(page,article)
     def computed(n):
         props={}
         for _,selector,values in rules:

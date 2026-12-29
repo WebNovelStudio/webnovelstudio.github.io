@@ -1,5 +1,5 @@
-import {catalog} from './catalog-088.js?v=089-2';
-import {read, setIntervalFor} from './client.js?v=089-2';
+import {catalog} from './catalog-088.js?v=089-3';
+import {read, setIntervalFor} from './client.js?v=089-3';
 
 const el = id=>document.getElementById(id);
 const jobs = new Map();
@@ -11,6 +11,12 @@ const cards = new Map();
 let database,resetting=false,leaving=false;
 const updates=typeof BroadcastChannel==='function' ? new BroadcastChannel('wns-download-events') : null;
 const resetButton=el('reset-jobs');
+
+// 두 번 확인한 뒤에도 빈 문장이 있으면 기존 회차를 남기고 수동 재확인을 제공한다.
+function imageRows(job) {
+  if (job.work.domain!=='ttks.tw') return [];
+  return (job.notes || []).filter(n=>n.message.includes('이미지 확인 필요')).map(n=>n.number);
+}
 
 function openDatabase() {
   return new Promise((resolve,reject)=>{
@@ -184,10 +190,16 @@ function display(job) {
   card.state.textContent=(job.notice || job.status)+' · '+count+' / '+job.rows.length+'회 저장 · 건너뜀 '+job.skipped.length;
   card.changes.hidden=!job.notes?.length;
   card.notes.textContent=(job.notes || []).map(c=>c.number+'번 · '+c.message).join('\n');
-  if(job.notes?.length) card.state.append(' · 보정 기록 '+job.notes.length+'회');
+  if (job.notes?.length) {
+    const review = job.notes.filter(note=>/확인 필요|복구 불가|대조 권장/.test(note.message)).length;
+    if (review) card.state.append(' · 원문 확인 필요 '+review+'회');
+    if (job.notes.length > review) card.state.append(' · 보정 기록 '+(job.notes.length-review)+'회');
+  }
   card.details.hidden=!job.skipped.length;
   card.skipped.textContent=job.skipped.map(c=>c.number+'번 · '+c.title+' · '+c.reason).join('\n');
-  if (card.status===job.status && card.hasText===Boolean(count)) return;
+  const missingImages=imageRows(job);
+  if (card.status===job.status && card.hasText===Boolean(count) && card.missingImages===missingImages.length) return;
+  card.missingImages=missingImages.length;
   card.status=job.status;card.hasText=Boolean(count);
   const controls=card.controls;
   controls.replaceChildren();
@@ -199,11 +211,17 @@ function display(job) {
       else {job.status='중지';job.notice='';display(job);await persist(job);}
     });
   } else {
-    if ((job.next<job.rows.length || job.skipped.length) && enabled.has(site)) action(controls,
-        job.next<job.rows.length?'이어서 저장':'빠진 회차 다시 받기',async()=>{
+    if ((job.next<job.rows.length || job.skipped.length || job.repairImages) && enabled.has(site)) action(controls,
+        job.repairImages?'이미지 재확인 계속':job.next<job.rows.length?'이어서 저장':'빠진 회차 다시 받기',async()=>{
       job.status='대기';job.notice='';job.manual=false;job.retryMissing=true;
       await persist(job);display(job);schedule(site);
     },true);
+    if (missingImages.length && enabled.has(site) && job.status==='완료') {
+      action(controls,'이미지 문장 다시 확인',()=>{
+        job.imageRequest='manual';
+        schedule(site);
+      });
+    }
     if (count) {
       action(controls,'TXT 받기',()=>download(job),true);
       if (window.showDirectoryPicker) action(controls,'폴더로 저장',()=>exportFolder(job));
@@ -274,12 +292,16 @@ async function online(job,signal) {
 
 async function part(job,index,signal,repair) {
   const chapter=job.rows[index],site=job.work.domain;
+  // 재검증용 문단은 중계기에 전송하지 않는다. 현재 브라우저의 판독 작업자만 비교한다.
+  const old=repair==='image' ? await transaction(['chapters'],'readonly',s=>s.get([job.id,index])) : null;
+  const savedCanvas=old?.canvasProof;
   let body,failed;
   for (;;) {
     await online(job,signal);
-    job.notice=repair?'빠진 회차 재확인 중':'';display(job);
+    job.notice=repair==='image'?'이미지 문장 재확인 중':repair?'빠진 회차 재확인 중':'';display(job);
     try {
-      body=await read({action:'chapter',work:job.work,domain:site,chapter},signal,notice=>{
+      body=await read({action:'chapter',work:job.work,domain:site,chapter,
+        deferCanvas:repair!=='image',savedCanvas},signal,notice=>{
         if (!signal.aborted) {job.notice=notice;display(job);}
       });
       break;
@@ -293,6 +315,20 @@ async function part(job,index,signal,repair) {
     }
   }
   signal.throwIfAborted();
+  if (repair==='image') {
+    // 같은 회차가 나중에 바뀌어도 기존에 읽고 저장한 문장을 잃지 않는다.
+    if (!body || body.text.includes('[이미지 확인 필요]')) return;
+    if (!old || old.title!==body.title) return;
+    const chunks=old.text.split('[이미지 확인 필요]');
+    if (chunks.length<2 || !body.text.startsWith(chunks[0]) || !body.text.endsWith(chunks.at(-1))) return;
+    let offset=chunks[0].length;
+    for (const chunk of chunks.slice(1)) {
+      const position=body.text.indexOf(chunk,offset);
+      if (position<offset) return;
+      offset=position+chunk.length;
+    }
+    if (!body.notes?.length) body.notes=['캔버스 문단 재조회 복원'];
+  }
   const skipped=job.skipped.filter(s=>s.number!==chapter.number);
   if(failed) skipped.push(failed);
   skipped.sort((a,b)=>a.number-b.number);
@@ -310,8 +346,12 @@ async function workQueue(job,controller) {
   if(!jobs.has(job.id)||job.manual||signal.aborted)return;
   const latest=await transaction(['jobs'],'readonly',m=>m.get(job.id));
   if(!latest) {forget([job.id]);return;}
+  const request=job.imageRequest;
+  delete job.imageRequest;
   Object.assign(job,latest);
-  if (job.manual || job.status==='완료' && !job.retryMissing) {display(job);return;}
+  const images=Boolean((request==='manual' || job.repairImages) && imageRows(job).length);
+  if (job.manual || job.status==='완료' && !job.retryMissing && !images) {display(job);return;}
+  job.repairImages=images;
   job.status='저장 중';job.notice='';display(job);
   try {
     await persist(job);
@@ -327,6 +367,21 @@ async function workQueue(job,controller) {
     }
     // 이미 성공한 회차를 다시 받지 않는다. 원래 순번의 빈 칸만 한 번 더 채운다.
     for (const index of retry)await part(job,index,signal,true);
+    // 첫 순회와 빠진 회차 처리가 끝난 시점에만 가려진 회차를 원래 순번으로 다시 읽는다.
+    const pending=new Set(imageRows(job));
+    if (pending.size) {
+      job.repairImages=true;
+      for (let i=0;i<job.rows.length;i++) {
+        if (!pending.has(job.rows[i].number)) continue;
+        try {await part(job,i,signal,'image');}
+        catch (error) {
+          signal.throwIfAborted();
+          if (error.name==='QuotaExceededError' || error.kind==='engine') throw error;
+          if (/자동 조회|HTTP (?:401|403|429|451)|사람 확인/.test(error.message)) break;
+        }
+      }
+    }
+    job.repairImages=false;
     job.status='완료';job.retryMissing=false;job.notice='';
   } catch(e) {
     if(!jobs.has(job.id)||resetting)return;
@@ -339,6 +394,7 @@ async function workQueue(job,controller) {
     if(!resetting&&jobs.has(job.id)) {
       display(job);
       await persist(job).catch(e=>{if(e.name==='AbortError')forget([job.id]);else message(e);});
+
       updates?.postMessage({changed:job.id});
     }
   }
@@ -347,7 +403,7 @@ async function workQueue(job,controller) {
 // 다른 출처는 병행하고, 한 출처는 순서대로 받는다. 두 탭에서 동일 작업을 중복 실행하지 않는다.
 async function schedule(site) {
   if(resetting || leaving || !enabled.has(site) || active.has(site))return;
-  const job=[...jobs.values()].find(j=>j.status==='대기' && !j.manual && j.work.domain===site);
+  const job=[...jobs.values()].find(j=>!j.manual && j.work.domain===site && (j.status==='대기'||j.imageRequest));
   if(!job)return;
   const c=new AbortController();c.id=job.id;active.set(site,c);
   try {
@@ -390,7 +446,7 @@ export function initQueue() {
     }
   };
   window.addEventListener('pagehide',()=>{leaving=true;for(const c of active.values())c.abort();});
-  window.addEventListener('pageshow',()=>{leaving=false;for(const job of jobs.values())schedule(job.work.domain);});
+  window.addEventListener('pageshow',()=>{leaving=false;for(const job of jobs.values()){schedule(job.work.domain);}});
 }
 export async function enqueue(work, rows, translation) {
   await ready;

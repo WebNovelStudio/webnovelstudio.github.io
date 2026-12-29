@@ -39,7 +39,11 @@ class Relay:
         for _ in range(6):
             key = (address, form)
             if key not in _current:
-                raise FetchNeeded(dict(site=self.redirect.domain, url=address, form=form))
+                params=dict(site=self.redirect.domain, url=address, form=form)
+                saved=_chapter_task.get('savedCanvas')
+                if saved and _source=='ttks.tw' and address==_chapter_task['chapter']['url']:
+                    params['renderSlots']=[i for i,line in enumerate(saved['rows']) if line is None]
+                raise FetchNeeded(params)
             meta, body = _current[key]
             if meta.get('next'):
                 address, form = meta['next'], None
@@ -189,7 +193,12 @@ def _dispatch(item):
             last_path=item['lastPath'])
         return dict(chapters=[asdict(c) for c in rows], more=asdict(more) if isinstance(more,chapters._LnmtlCatalog) else more)
     if action == 'chapter' and domain in chapters.SUPPORTED:
-        title, text = chapters.read_chapter(work, chapters.Chapter(**item['chapter']))
+        chapter = chapters.Chapter(**item['chapter'])
+        title, text = chapters.read_chapter(work, chapter)
+        if '[이미지 확인 필요]' in text:
+            # 미완성 미리보기는 TXT 저장·원문 재확인 때 다시 읽는다.
+            chapters._BODIES.pop(chapters._episode_key(work, chapter), None)
+            _mark('이미지 확인 필요')
         return dict(title=title, text=text)
     raise ValueError('이 출처는 원문 사이트에서 열어 주세요.')
 
@@ -198,6 +207,7 @@ _source = ''
 _document_url = ''
 _notes = []
 _ocr_notes = {}
+_chapter_task = {}
 
 def _mark(reason):
     if reason not in _notes:
@@ -210,7 +220,7 @@ def _recognize(source):
     data = address.startswith('data:')
     permitted = (data and len(address)<1460000 and re.match(r'data:image/(?:png|jpeg|webp);base64,',address,re.I)
                  or not data and address.startswith('https://') and len(address)<2048 and
-                 search._belongs(address,_source) and re.search(r'.(png|jpe?g|webp)(?:?|$)',address,re.I))
+                 search._belongs(address,_source) and re.search(r'[.](?:png|jpe?g|webp)(?:[?]|$)',address,re.I))
     if permitted:
         ref = 'image:' + hashlib.sha256(address.encode('utf-8')).hexdigest()
         key = (ref,None)
@@ -223,8 +233,77 @@ def _recognize(source):
     _mark('이미지 확인 필요')
     return '[이미지 확인 필요]'
 
+def _canvas_rows(body):
+    return [n for n in body.children if not isinstance(n,str) and n.tag in ('p','canvas')]
+
+
+def _canvas_proof(page,article):
+    rows=_canvas_rows(article)
+    texts=[None if n.tag=='canvas' and n.has_class('sec-last') else mirrors.plain_text(n) for n in rows]
+    return dict(title=mirrors.plain_text(mirrors.locate(page,'h1')),rows=texts)
+
+
+def _check_canvas(page,article):
+    # 같은 작품 주소·회차 제목·문단 순서가 입증되었을 때만 빈 자리의 공개 문장을 복원한다.
+    rows=_canvas_rows(article)
+    if not re.fullmatch(r'https://ttks[.]tw/novel/chapters/[a-z0-9-]+/[0-9]+[.]html',_document_url):
+        return
+    current=_canvas_proof(page,article)
+    targets=[i for i,t in enumerate(current['rows']) if t is None]
+    saved=_chapter_task.get('savedCanvas')
+    if not targets and not saved:
+        return
+    if _chapter_task.get('deferCanvas') and not saved:
+        # 일괄 저장은 다음 회차를 먼저 읽는다. 문단 대조 자료는 해당 브라우저에만 보관한다.
+        _chapter_task['pendingCanvas']=current
+        return
+    if saved:
+        first,second=saved,current
+        compare=rows
+    else:
+        # 단일 미리보기는 기다릴 다른 회차가 없어 같은 주소로 바로 한 번 더 조회한다.
+        reference=('canvas',_document_url)
+        if reference not in _current:
+            raise FetchNeeded(dict(site=_source,url=_document_url,form=None,verifyCanvas=True,renderSlots=targets))
+        meta,raw=_current[reference]
+        if meta.get('status')!=200 or meta.get('next') or not raw:
+            return
+        try:
+            other=mirrors.Page(raw.decode('utf-8-sig'))
+            body=mirrors.locate(other,'div.content')
+            if not body:
+                return
+            recovery.arrange(other,body,lambda _: '[이미지 확인 필요]',lambda _:None)
+            first,second=current,_canvas_proof(other,body)
+            compare=_canvas_rows(body)
+        except (ValueError,UnicodeError,LookupError):
+            return
+    a,b=first['rows'],second['rows']
+    same=first['title'] and first['title']==second['title'] and len(a)==len(b)
+    shared=[(x,y) for x,y in zip(a,b) if x is not None and y is not None]
+    if not same or len(shared)<2 or any(x!=y for x,y in shared):
+        if saved:
+            raise ValueError('원문이 바뀌어 기존 저장분을 유지합니다.')
+        return
+    for index in targets:
+        value=(a if saved else b)[index]
+        if not value or len(value)>4096 or '확인 필요]' in value or re.search(r'\ufffd|[\ue000-\uf8ff]|[<>]|loadAdv[(]|登录后阅读|請先登入',value):
+            continue
+        rows[index].tag='p'
+        rows[index].children=[value]
+    restored=any(x is None and y for x,y in zip(a,b))
+    if restored:
+        drawn=any(a[i] is None and n.attrs.get('data-wns-visible')=='1' for i,n in enumerate(compare))
+        _mark('캔버스 화면 대조 복원' if drawn else '캔버스 문단 재조회 복원')
+    if not any('[이미지 확인 필요]' in mirrors.plain_text(n) for n in article.nodes() if n.tag in ('img','span','canvas')):
+        if '이미지 확인 필요' in _notes:
+            _notes.remove('이미지 확인 필요')
+
+
 def _arrange(page, article, **options):
-    return recovery.arrange(page,article,_recognize,_mark,**options)
+    recovery.arrange(page,article,_recognize,_mark,**options)
+    if _source=='ttks.tw' and article:
+        _check_canvas(page,article)
 
 def _decode(data,declared,preferred):
     if _source:
@@ -240,12 +319,16 @@ chapters.validate_episode = mirrors.validate_episode = estar.validate_episode = 
 search._decode_public = _decode
 
 def dispatch(item):
-    global _source,_document_url,_notes
+    global _source,_document_url,_notes,_chapter_task
+    _chapter_task=item
     _source = item['domain'] if item['action']=='chapter' else ''
     _document_url = item.get('chapter',{}).get('url','')
     _notes = []
     try:
         result = _dispatch(item)
+        if item['action']=='search':
+            result['ranks'] = {w['url']: web_sources.title_rank(w['title'],item['query'])
+                               for w in result['works']}
         if _source:
             # PC 모듈의 최근 회차 캐시에서도 같은 보정 기록을 돌려준다.
             memo = (_source,item['chapter']['url'],item.get('page'),hash(result.get('text','')))
@@ -254,9 +337,12 @@ def dispatch(item):
                     _ocr_notes.pop(next(iter(_ocr_notes)))
                 _ocr_notes[memo]=list(_notes)
             result['notes']=_ocr_notes.get(memo,[])
+            if item.get('pendingCanvas'):
+                result['canvasProof']=item['pendingCanvas']
         return result
     finally:
         _source = ''
+        _chapter_task = {}
 
 def step(key, item, meta, body):
     global _current
@@ -264,7 +350,8 @@ def step(key, item, meta, body):
     try:
         if meta:
             data = json.loads(meta)
-            _current[(data['url'], data.get('form'))] = data, bytes(body.to_py())
+            ref=('canvas',data['url']) if data.get('verifyCanvas') else (data['url'], data.get('form'))
+            _current[ref] = data, bytes(body.to_py())
         result = dispatch(json.loads(item))
         return json.dumps({'result':result}, ensure_ascii=False)
     except FetchNeeded as request:
