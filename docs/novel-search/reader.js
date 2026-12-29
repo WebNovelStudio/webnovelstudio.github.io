@@ -1,6 +1,6 @@
-import {read, translate} from './client.js?v=088-p7';
-import {enqueue} from './downloads.js?v=088-p7';
-import {catalog} from './catalog-088.js?v=088-p7';
+import {read, translate} from './client.js?v=089-2';
+import {enqueue} from './downloads.js?v=089-2';
+import {catalog} from './catalog-088.js?v=089-2';
 
 const el = id => document.getElementById(id);
 let current;
@@ -59,6 +59,9 @@ export function closeBook() {
   el('episode-text').textContent = '';
   el('book-status').textContent = '';
   el('book-link').removeAttribute('href');
+  delete el('book-link').dataset.resultUrl;
+  el('toc-book-page').hidden=true;
+  el('toc-book-page').removeAttribute('href');
 }
 
 function resetPreview() {
@@ -90,6 +93,7 @@ export async function openBook(work, onSave) {
   resetPreview();
   try {
     link('book-link',work.url,work.domain);
+    el('book-link').dataset.resultUrl=work.url;
     const reply = await read({action:'open',domain:work.domain,work},signal);
     if (signal.aborted) return;
     const {info} = reply;
@@ -97,7 +101,13 @@ export async function openBook(work, onSave) {
     book.summary = info.description || reply.work.summary || '';
     book.total = info.total;
     book.lastPath = info.last_path;
-    link('book-link',book.work.url,work.domain);
+    // 목차 위에서는 원문 작품 소개로 이동한다. 파일 받기나 저장 대기열은 시작하지 않는다.
+    const pageUrl=reply.bookPage || book.work.url;
+    link('book-link',pageUrl,work.domain);
+    if (catalog.sites.find(s=>s.id===work.domain)?.txtMenu) {
+      link('toc-book-page',pageUrl,work.domain);
+      el('toc-book-page').hidden=false;
+    }
     el('book-title').textContent = book.work.title;
     el('book-byline').textContent = [work.domain,info.author || reply.work.author,work.episodes && work.episodes+'회'].filter(Boolean).join(' · ');
     el('synopsis').textContent = book.summary;
@@ -284,7 +294,7 @@ async function preview(book,chapter,button) {
       status=>{if (!signal.aborted) el('episode-status').textContent=status;});
     if (signal.aborted) return;
     el('episode-title').textContent=item.original.title;
-    el('episode-status').textContent='';
+    el('episode-status').textContent=item.original.notes?.join(' · ') || '';
     el('episode-text').textContent=item.original.text;
     el('episode-text').scrollTop=0;
     el('episode-translate').hidden=el('episode-translate').disabled=false;

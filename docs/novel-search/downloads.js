@@ -1,5 +1,5 @@
-import {catalog} from './catalog-088.js?v=088-p7';
-import {read, setIntervalFor} from './client.js?v=088-p7';
+import {catalog} from './catalog-088.js?v=089-2';
+import {read, setIntervalFor} from './client.js?v=089-2';
 
 const el = id=>document.getElementById(id);
 const jobs = new Map();
@@ -8,7 +8,9 @@ const enabled = new Set(catalog.sites.filter(s=>s.readable).map(s=>s.id));
 const active = new Map();
 const intervals = new Map();
 const cards = new Map();
-let database;
+let database,resetting=false,leaving=false;
+const updates=typeof BroadcastChannel==='function' ? new BroadcastChannel('wns-download-events') : null;
+const resetButton=el('reset-jobs');
 
 function openDatabase() {
   return new Promise((resolve,reject)=>{
@@ -35,10 +37,20 @@ async function transaction(stores, mode, fn) {
     tx.onabort=()=>reject(tx.error || Error('저장 공간을 확인하세요.'));
   });
 }
-function persist(job, body) {
-  return transaction(['jobs','chapters'],'readwrite',(meta,text)=>{
-    if (body) text.put(body,[job.id,job.next-1]);
-    meta.put(job);
+async function persist(job, body, index=job.next-1, create=false) {
+  // 초기화 직후 다른 탭에서 끝난 요청도 이전 작업을 되살릴 수 없다.
+  const db=await database;
+  return new Promise((resolve,reject)=>{
+    const tx=db.transaction(['jobs','chapters'],'readwrite');
+    const meta=tx.objectStore('jobs');
+    const check=meta.get(job.id);
+    check.onsuccess=()=>{
+      if (!create && (!check.result || resetting)) {tx.abort();return;}
+      if (body) tx.objectStore('chapters').put(body,[job.id,index]);
+      meta.put(job);
+    };
+    tx.oncomplete=()=>resolve();
+    tx.onabort=()=>reject(tx.error || new DOMException('작업이 삭제되었습니다.','AbortError'));
   });
 }
 function fileName(job) {
@@ -118,6 +130,8 @@ function action(parent,label,fn,primary=false) {
   return button;
 }
 function display(job) {
+  if (resetting || !jobs.has(job.id)) return;
+  resetButton.disabled=false;
   el('no-jobs').hidden=jobs.size>0;
   const site=job.work.domain;
   if (!cards.has(job.id)) {
@@ -156,15 +170,21 @@ function display(job) {
       await navigator.clipboard.writeText(skipped.textContent);
       details.querySelector('summary').textContent='건너뛴 회차 · 복사 완료';
     });
-    box.append(node('h3',fileName(job)),node('p',site,'muted'),progress,state,controls,settings,details);
+    const changes=node('details','','job-repairs');
+    const notes=node('p');
+    changes.append(node('summary','문자 복구 · 화면 순서 · 이미지 인식'),notes);
+    box.append(node('h3',fileName(job)),node('p',site,'muted'),progress,state,controls,settings,details,changes);
     el('jobs').prepend(box);
-    cards.set(job.id,{box,progress,state,controls,input,details,skipped});
+    cards.set(job.id,{box,progress,state,controls,input,details,skipped,changes,notes});
   }
   const card=cards.get(job.id);
   card.progress.max=job.rows.length;
   card.progress.value=job.next;
   const count=job.next-job.skipped.length;
   card.state.textContent=(job.notice || job.status)+' · '+count+' / '+job.rows.length+'회 저장 · 건너뜀 '+job.skipped.length;
+  card.changes.hidden=!job.notes?.length;
+  card.notes.textContent=(job.notes || []).map(c=>c.number+'번 · '+c.message).join('\n');
+  if(job.notes?.length) card.state.append(' · 보정 기록 '+job.notes.length+'회');
   card.details.hidden=!job.skipped.length;
   card.skipped.textContent=job.skipped.map(c=>c.number+'번 · '+c.title+' · '+c.reason).join('\n');
   if (card.status===job.status && card.hasText===Boolean(count)) return;
@@ -173,13 +193,16 @@ function display(job) {
   controls.replaceChildren();
   if (job.status==='저장 중' || job.status==='대기') {
     action(controls,'저장 중지',async()=>{
-      if (job.status==='저장 중') active.get(site)?.abort();
-      else {job.status='중지';display(job);await persist(job);}
+      job.manual=true;
+      const running=active.get(site);
+      if (job.status==='저장 중' && running?.id===job.id) running.abort();
+      else {job.status='중지';job.notice='';display(job);await persist(job);}
     });
   } else {
-    if (job.next<job.rows.length && enabled.has(site)) action(controls,'이어서 저장',()=>{
-      job.status='대기';job.notice='';job.damage=0;
-      display(job);schedule(site);
+    if ((job.next<job.rows.length || job.skipped.length) && enabled.has(site)) action(controls,
+        job.next<job.rows.length?'이어서 저장':'빠진 회차 다시 받기',async()=>{
+      job.status='대기';job.notice='';job.manual=false;job.retryMissing=true;
+      await persist(job);display(job);schedule(site);
     },true);
     if (count) {
       action(controls,'TXT 받기',()=>download(job),true);
@@ -193,81 +216,189 @@ function display(job) {
       cards.delete(job.id);
       jobs.delete(job.id);
       card.box.remove();
-      el('no-jobs').hidden=jobs.size>0;
+      el('no-jobs').hidden=jobs.size>0;resetButton.disabled=!jobs.size;
+      updates?.postMessage({deleted:[job.id]});
     });
   }
 }
 
-// 동일 출처의 다음 작품은 현재 작업을 중지하거나 완료한 뒤에만 시작한다.
-async function schedule(site) {
-  if (!enabled.has(site) || active.has(site)) return;
-  const job=[...jobs.values()].find(j=>j.status==='대기' && j.work.domain===site);
-  if (!job) return;
-  const controller=new AbortController();
-  const {signal}=controller;
-  active.set(site,controller);
-  job.status='저장 중';job.notice='';
-  display(job);
-  try {
-    while (job.next<job.rows.length) {
-      signal.throwIfAborted();
-      const chapter=job.rows[job.next];
-      const updated={...job,next:job.next+1,notice:'',damage:0};
-      let body;
-      try {
-        body=await read({action:'chapter',work:job.work,domain:site,chapter},signal,notice=>{
-          if (!signal.aborted) {job.notice=notice;display(job);}
-        });
-      } catch(e) {
-        if (!['damaged','systematic'].includes(e.kind)) throw e;
-        updated.skipped=[...job.skipped,{number:chapter.number,title:chapter.title,reason:e.message}];
-        if (e.kind==='systematic') updated.damage=job.damage+1;
-      }
-      signal.throwIfAborted();
-      await persist(updated,body);
-      Object.assign(job,updated);
-      display(job);
-      if (job.damage>=3) throw Error('연속 3회 한자 손상 감지 · 원문을 확인한 후 이어서 저장하세요.');
-    }
-    job.status='완료';
-  } catch(e) {
-    job.status='중지';
-    job.notice=signal.aborted ? '' : '중지 · '+e.message;
-  } finally {
-    active.delete(site);
-    display(job);
-    await persist(job).catch(message);
-    schedule(site);
+function forget(ids) {
+  for(const id of ids) {
+    const job=jobs.get(id);
+    if (!job) continue;
+    const running=active.get(job.work.domain);
+    if(running?.id===id) running.abort();
+    jobs.delete(id);
+    cards.get(id)?.box.remove();
+    cards.delete(id);
   }
+  resetButton.disabled=!jobs.size;
+  el('no-jobs').hidden=jobs.size>0;
+}
+
+async function resetQueue() {
+  if(resetting || !jobs.size || !confirm('이 브라우저의 모든 다운로드를 중지하고 목록과 저장된 회차를 삭제할까요?\n이미 받은 TXT 파일과 출처별 요청 간격 설정은 유지됩니다.'))return;
+  resetting=true;resetButton.disabled=true;
+  for(const c of active.values()) c.abort();
+  try {
+    // 두 저장소를 한 번에 정리한다. 다른 탭에만 보이는 작업도 함께 알린다.
+    const removed=await transaction(['jobs','chapters'],'readwrite',(meta,text)=>{
+      const ids=meta.getAllKeys();meta.clear();text.clear();return ids;
+    });
+    forget([...jobs.keys()]);
+    updates?.postMessage({deleted:removed});
+    el('queue-error').textContent='';
+  } catch(e) {
+    resetting=false;
+    for (const job of jobs.values()) {job.status='중지';display(job);}
+    message(e);
+  } finally {resetting=false;resetButton.disabled=!jobs.size;}
+}
+
+async function online(job,signal) {
+  while(navigator.onLine===false) {
+    signal.throwIfAborted();
+    job.notice='인터넷 연결을 기다리는 중';display(job);
+    await new Promise(resolve=>{
+      function done(){
+        window.removeEventListener('online',done);
+        signal.removeEventListener('abort',done);
+        resolve();
+      }
+      window.addEventListener('online',done);
+      signal.addEventListener('abort',done);
+    });
+  }
+  signal.throwIfAborted();
+}
+
+async function part(job,index,signal,repair) {
+  const chapter=job.rows[index],site=job.work.domain;
+  let body,failed;
+  for (;;) {
+    await online(job,signal);
+    job.notice=repair?'빠진 회차 재확인 중':'';display(job);
+    try {
+      body=await read({action:'chapter',work:job.work,domain:site,chapter},signal,notice=>{
+        if (!signal.aborted) {job.notice=notice;display(job);}
+      });
+      break;
+    } catch(e) {
+      signal.throwIfAborted();
+      if(navigator.onLine===false) continue;
+      // 출처 전체가 닫혔을 때는 같은 거절을 모든 회차에 반복하지 않는다.
+      if(e.kind==='engine'||/사람 확인|자동 조회 규칙|자동 조회를 제한|HTTP (?:401|429|451)|등록된 출처와 올바른 입력값/.test(e.message))throw e;
+      failed={number:chapter.number,title:chapter.title,reason:e.message,index};
+      break;
+    }
+  }
+  signal.throwIfAborted();
+  const skipped=job.skipped.filter(s=>s.number!==chapter.number);
+  if(failed) skipped.push(failed);
+  skipped.sort((a,b)=>a.number-b.number);
+  const notes=(job.notes || []).filter(s=>s.number!==chapter.number);
+  if(body?.notes?.length) notes.push({number:chapter.number,message:body.notes.join(' · ')});
+  const updated={...job,next:repair?job.next:index+1,skipped,notes,notice:''};
+  await persist(updated,body,index);
+  Object.assign(job,{next:updated.next,skipped,notes,notice:''});
+  display(job);
+  return failed;
+}
+
+async function workQueue(job,controller) {
+  const {signal}=controller;
+  if(!jobs.has(job.id)||job.manual||signal.aborted)return;
+  const latest=await transaction(['jobs'],'readonly',m=>m.get(job.id));
+  if(!latest) {forget([job.id]);return;}
+  Object.assign(job,latest);
+  if (job.manual || job.status==='완료' && !job.retryMissing) {display(job);return;}
+  job.status='저장 중';job.notice='';display(job);
+  try {
+    await persist(job);
+    const retry=[];
+    if(job.retryMissing) for(const miss of job.skipped) {
+      const index=miss.index??job.rows.findIndex(r=>r.number===miss.number);
+      if(index>=0)retry.push(index);
+    }
+    while(job.next<job.rows.length) {
+      const index=job.next;
+      const error=await part(job,index,signal,false);
+      if(error && !/404|403|로그인|유료|구매|접근 제한|비공개/.test(error.reason))retry.push(index);
+    }
+    // 이미 성공한 회차를 다시 받지 않는다. 원래 순번의 빈 칸만 한 번 더 채운다.
+    for (const index of retry)await part(job,index,signal,true);
+    job.status='완료';job.retryMissing=false;job.notice='';
+  } catch(e) {
+    if(!jobs.has(job.id)||resetting)return;
+    if(leaving && !job.manual) {job.status='대기';job.retryMissing=true;job.notice='';}
+    else {
+      job.status='중지';
+      job.notice=signal.aborted?'':e.name==='QuotaExceededError'?'기기 저장 공간 부족 · 공간 확보 후 이어서 저장':'중지 · '+e.message;
+    }
+  } finally {
+    if(!resetting&&jobs.has(job.id)) {
+      display(job);
+      await persist(job).catch(e=>{if(e.name==='AbortError')forget([job.id]);else message(e);});
+      updates?.postMessage({changed:job.id});
+    }
+  }
+}
+
+// 다른 출처는 병행하고, 한 출처는 순서대로 받는다. 두 탭에서 동일 작업을 중복 실행하지 않는다.
+async function schedule(site) {
+  if(resetting || leaving || !enabled.has(site) || active.has(site))return;
+  const job=[...jobs.values()].find(j=>j.status==='대기' && !j.manual && j.work.domain===site);
+  if(!job)return;
+  const c=new AbortController();c.id=job.id;active.set(site,c);
+  try {
+    if(navigator.locks) await navigator.locks.request('wns-task-'+job.id,{signal:c.signal},()=>workQueue(job,c));
+    else await workQueue(job,c);
+  } catch(e) {
+    if(!c.signal.aborted && jobs.has(job.id)) {job.status='중지';job.notice=e.message;display(job);}
+  } finally {active.delete(site);schedule(site);}
 }
 
 let ready;
 export function initQueue() {
   database=openDatabase();
+  resetButton.onclick=()=>resetQueue().catch(message);
   ready=(async()=>{
     for (const {site,value} of await transaction(['delays'],'readonly',d=>d.getAll())) {
       intervals.set(site,value);setIntervalFor(site,value);
     }
     const saved=await transaction(['jobs'],'readonly',store=>store.getAll());
     for (const job of saved.sort((a,b)=>a.created-b.created)) {
-      job.status=job.next===job.rows.length ? '완료' : '중지';
-      if (job.status==='중지' && !enabled.has(job.work.domain)) job.notice='등록 제외 · 기존 저장분만 이용 가능';
-      jobs.set(job.id,job);
-      display(job);
+      if (job.next===job.rows.length && !job.retryMissing && job.status==='완료') job.status='완료';
+      else if (enabled.has(job.work.domain) && !job.manual && ['대기','저장 중'].includes(job.status)) {
+        job.status='대기';job.notice='';
+      } else {
+        job.status='중지';
+        if(!enabled.has(job.work.domain))job.notice='등록 제외 · 기존 저장분만 이용 가능';
+      }
+      jobs.set(job.id,job);display(job);
     }
+    for(const job of jobs.values()) schedule(job.work.domain);
   })();
   ready.catch(()=>message(Error('브라우저에서 사이트 데이터 저장을 허용해야 이어서 저장할 수 있습니다.')));
-  window.addEventListener('pagehide',()=>{
-    for (const job of jobs.values()) if (job.status==='대기') {job.status='중지';display(job);}
-    for (const c of active.values()) c.abort();
-  });
+  if(updates)updates.onmessage=async({data})=>{
+    if(Array.isArray(data?.deleted))forget(data.deleted);
+    if(data?.changed && jobs.has(data.changed)) {
+      const job=jobs.get(data.changed);
+      if(active.get(job.work.domain)?.id===job.id)return;
+      const newer=await transaction(['jobs'],'readonly',m=>m.get(job.id));
+      if(newer && jobs.has(job.id)){Object.assign(job,newer);display(job);}
+    }
+  };
+  window.addEventListener('pagehide',()=>{leaving=true;for(const c of active.values())c.abort();});
+  window.addEventListener('pageshow',()=>{leaving=false;for(const job of jobs.values())schedule(job.work.domain);});
 }
 export async function enqueue(work, rows, translation) {
   await ready;
+  if(resetting)throw Error('다운로드 목록 초기화 중입니다.');
   if (!enabled.has(work.domain)) throw Error('등록되지 않은 출처입니다.');
   if (!rows.length) throw Error('회차를 선택하세요.');
-  const job={id:crypto.randomUUID(),created:Date.now(),work,translation,rows,next:0,skipped:[],damage:0,status:'대기',notice:''};
-  await persist(job);
+  const job={id:crypto.randomUUID(),created:Date.now(),work,translation,rows,next:0,skipped:[],notes:[],status:'대기',notice:''};
+  await persist(job,null,-1,true);
   jobs.set(job.id,job);
   display(job);schedule(work.domain);
 }

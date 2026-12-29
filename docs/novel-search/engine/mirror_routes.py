@@ -1,0 +1,104 @@
+"""웹 0.8.9. 실제 문서에서 확인한 작품·목차·회차 주소를 한 작품 번호에 묶는다."""
+from dataclasses import dataclass
+import re
+from urllib.parse import urlsplit
+
+
+@dataclass(frozen=True)
+class Route:
+    book: str
+    contents: str
+    episode: str
+    listing: str
+    body: str
+    search: str = ''
+    field: str = ''
+    extra: tuple = ()
+    pages: str = ''
+    prefix: str = 'www.'
+
+    # id는 작품 링크에서 검증한 키다. 새 회차 URL은 절대로 번호로 추측하지 않는다.
+    def key(self, path):
+        for pattern in (self.book, self.contents):
+            hit = re.fullmatch(pattern, path)
+            if hit:
+                return hit[1]
+        return None
+
+
+# 검색 결과가 목차로 이어지고 사이트 첫 화면은 작품 소개로 이어지는 여섯 곳.
+FAMILY = {
+    '88xiaoshuo.net': (r'/book/(\d+)/index\.html', r'/Partlist/(\d+)/', 'shtml'),
+    'ipaoshuba.net': (r'/Book/(\d+)/', r'/Partlist/(\d+)/', 'shtml'),
+    'i25zw.com': (r'/book/(\d+)\.html', r'/(\d+)/', 'html'),
+    'ilwxs.com': (r'/info-(\d+)\.html', r'/shu/(\d+)/', 'html'),
+    'tushumi.cc': (r'/info-(\d+)\.html', r'/shu/(\d+)/', 'html'),
+    'ttshu8.com': (r'/info/(\d+)\.html', r'/book/(\d+)/', 'html'),
+}
+ROUTES = {
+    d: Route(book, toc, toc + r'\d+\.' + ext, 'div#list', 'div#content',
+             '/search.html', 'searchkey', (('searchtype','all'),))
+    for d,(book,toc,ext) in FAMILY.items()
+}
+ARTICLES = {'d8zw.com': r'/(\d+/\d+)/', 'jpshu.com': r'/shu(\d+)/',
+            'yunxuange.com': r'/files/article/html/(\d+/\d+)/'}
+for _d, _prefix in ARTICLES.items():
+    ROUTES[_d] = Route(_prefix, _prefix, _prefix + r'\d+\.html', 'div.book_list2',
+                       'article.font_max', '/search.php?q={query}', pages='index')
+ARTICLES['biqu520.com'] = r'/(\d+/\d+)/'
+ROUTES.update({
+    'biqu520.com': Route(r'/(\d+/\d+)/',r'/(\d+/\d+)/',r'/(\d+/\d+)/\d+\.html',
+        'div.book_list2','article.font_max','/search.php?q={query}',pages='index'),
+    'biquge78.cc': Route(r'/go/(\d+)/',r'/go/(\d+)/',r'/go/(\d+)/\d+\.html',
+        'div#list-chapterAll','div#rtext','/search/','searchkey'),
+    'xbiquge345.com': Route(r'/book/(\d+)/',r'/book/(\d+)/',r'/chapter/(\d+)/\d+\.html',
+        'ul.info','div#txt','/s.php','s',(('type','articlename'),('submit',''))),
+    'bqgnovels.com': Route(r'/book/(\d+)',r'/book/(\d+)',r'/book/(\d+)/\d+',
+        'div.v-list.list','div.text',pages='sort'),
+    'aoyedown.com': Route(r'/txt/(\d+)\.html',r'/txt/(\d+)\.html','','',''),
+    'zei8.vip': Route(r'/txt/(\d+)\.html',r'/txt/(\d+)\.html','','',''),
+    'jingjiaoba.com': Route(r'/(\d+)\.html',r'/(\d+)\.html','','',''),
+    'qbtr.cc': Route(r'/([a-z0-9_]+/\d+)\.html',r'/([a-z0-9_]+/\d+)\.html',
+        r'/([a-z0-9_]+/\d+)/\d+\.html','div.book_list','div.read_chapterDetail',
+        '/e/search/index.php','keyboard',(('show','title'),('classid','0'))),
+    # 문자 손상이 관찰된 출처는 원문 페이지로만 연결한다.
+    'jpxs123.com': Route(r'/([a-z0-9_]+/\d+)\.html',r'/([a-z0-9_]+/\d+)\.html',
+        '','','','/e/search/indexsearch.php','keyboard',(('show','fantitle'),('classid','0'))),
+    '95kxs.net': Route(r'/info/(\d+/\d+)\.html',r'/info/(\d+/\d+)\.html',
+        r'/reader/(\d+/\d+)/\d+\.html','dl.index','div#acontent'),
+    'wkzw.org': Route(r'/book/(\d+)/',r'/book/(\d+)/',r'/book/(\d+)/\d+\.html',
+        'ul#section-list','div#content','/modules/article/search.php','searchkey'),
+    'sto66.com': Route(r'/book/([a-zA-Z0-9]{10,40})\.html',r'/chapter/([a-zA-Z0-9]{10,40})\.html',
+        r'/chapter/([a-zA-Z0-9]{10,40})/[a-zA-Z0-9]{10,40}\.html','div#allchapter','div#content',pages='sto'),
+    'biquge678.com': Route(r'/book/(\d+)/',r'/newbook/(\d+)/',r'/chapter/(\d+)/\d+\.html','ul.info','div#txt'),
+    'chunbaiwuya.com': Route(r'/wuya/(\d+)/',r'/wuya/(\d+)/',r'/wuya/(\d+)/\d+\.html',
+        'div#list-chapterAll','div#rtext','/search/','searchkey'),
+    'deqixss.com': Route(r'/books/(\d+)/',r'/books/(\d+)/',r'/books/(\d+)/\d+\.html',
+        'div#list-chapterAll','div#rtext'),
+    'hailangxiaoshuo.com': Route(r'/home/novel/index/id/(\d+)\.html',r'/home/novel/index/id/(\d+)\.html',
+        r'/home/chapter/index/id/(\d+)/key/[a-zA-Z0-9]+\.html','section#hd-chapters',
+        'div.reader-content','/home/search/index.html?keyword={query}',pages='query'),
+    'motiexs.com': Route(r'/shu/(\d+)\.html',r'/shu/(\d+)/list\.html',r'/shu/(\d+)/\d+\.html',
+        'div#readerlists','div#content'),
+    'sto55.com': Route(r'/book/(\d+)/',r'/book/(\d+)/',r'/book/(\d+)/\d+\.html','div#allchapter',
+        'div.readcotent','/search','searchkey',(('action','login'),), prefix=''),
+    'sudugu.cc': Route(r'/(\d+)/',r'/(\d+)/',r'/(\d+)/\d+\.html','div#list','div.con',
+        '/modules/article/search.php','searchkey',(('action','login'),('searchtype','articlename'))),
+    'zwkan.cc': Route(r'/([a-z]+/[a-z0-9_-]+)/',r'/([a-z]+/[a-z0-9_-]+)/',
+        r'/([a-z]+/[a-z0-9_-]+)/\d+\.html','div.book_list','div#htmlContent'),
+    # 다음 본문 링크가 비어 있는 모바일 사이트는 작품 페이지에 있는 TXT 메뉴를 안내한다.
+    'm.hwtxt.com': Route(r'/(\d+_\d+)/',r'/(\d+_\d+)/','','','',prefix=''),
+})
+
+
+def origin(domain):
+    return 'https://' + ROUTES[domain].prefix + domain
+
+
+def local(url, domain):
+    if not isinstance(url,str) or not url.startswith(origin(domain)+'/') or len(url)>2048:
+        return False
+    try:
+        return not re.search(r'[\s\\#]|(?:^|/)\.\.?(?:/|$)',url) and urlsplit(url).netloc==origin(domain)[8:]
+    except ValueError:
+        return False

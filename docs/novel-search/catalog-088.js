@@ -1,10 +1,10 @@
-// 웹에서 검색·목차·공개 본문·TXT 경로를 확인한 출처만 등록한다. 제외 기록은 검색에 사용하지 않는다.
+// 웹 검색기 0.8.9. PC 모드 0.8.8의 기존 모듈 경로를 유지하고 작품 링크 지원 여부를 따로 기록한다.
 export const catalog = {
-  "version": "0.8.8",
+  "version": "0.8.9",
   "sites": [
     {
       "id": "xiaoshuo.com.tw",
-      "name": "繁體小說網",
+      "name": "번체소설망",
       "region": "중어권",
       "kind": "mirror",
       "home": "https://www.xiaoshuo.com.tw/",
@@ -16,11 +16,14 @@ export const catalog = {
       "route": "search",
       "note": "사이트가 공개한 추천·최신 목록 안에서 제목을 찾습니다",
       "readable": true,
-      "listOnly": true
+      "listOnly": true,
+      "native": "繁體小說網",
+      "pageOnly": false,
+      "txtMenu": true
     },
     {
       "id": "bxwx9.org",
-      "name": "笔下文学网",
+      "name": "필하문학망",
       "region": "중어권",
       "kind": "mirror",
       "home": "https://www.bxwx9.org/",
@@ -32,11 +35,13 @@ export const catalog = {
       "route": "search",
       "note": "",
       "readable": true,
-      "listOnly": false
+      "listOnly": false,
+      "native": "笔下文学网",
+      "pageOnly": false
     },
     {
       "id": "ibiquku.com",
-      "name": "笔趣库小说网",
+      "name": "필취고소설망",
       "region": "중어권",
       "kind": "mirror",
       "home": "https://www.ibiquku.com/",
@@ -48,11 +53,13 @@ export const catalog = {
       "route": "search",
       "note": "",
       "readable": true,
-      "listOnly": false
+      "listOnly": false,
+      "native": "笔趣库小说网",
+      "pageOnly": false
     },
     {
       "id": "ixunshu.net",
-      "name": "爱寻书",
+      "name": "애심서",
       "region": "중어권",
       "kind": "mirror",
       "home": "https://ixunshu.net/",
@@ -64,11 +71,13 @@ export const catalog = {
       "route": "search",
       "note": "사이트가 공개한 추천·최신 목록 안에서 제목을 찾습니다",
       "readable": true,
-      "listOnly": true
+      "listOnly": true,
+      "native": "爱寻书",
+      "pageOnly": false
     },
     {
       "id": "novelori.com",
-      "name": "Novelori (English)",
+      "name": "노벨오리",
       "region": "영어권",
       "kind": "mirror",
       "home": "https://novelori.com/en/",
@@ -80,11 +89,13 @@ export const catalog = {
       "route": "search",
       "note": "",
       "readable": true,
-      "listOnly": false
+      "listOnly": false,
+      "native": "Novelori",
+      "pageOnly": false
     },
     {
       "id": "freewebnovel.net",
-      "name": "FreeWebNovel (.net)",
+      "name": "프리웹노벨",
       "region": "영어권",
       "kind": "mirror",
       "home": "https://freewebnovel.net/",
@@ -96,11 +107,13 @@ export const catalog = {
       "route": "search",
       "note": "",
       "readable": true,
-      "listOnly": false
+      "listOnly": false,
+      "native": "FreeWebNovel",
+      "pageOnly": false
     },
     {
       "id": "wetruyen.com",
-      "name": "WeTruyen",
+      "name": "위쩐",
       "region": "베트남권",
       "kind": "mirror",
       "home": "https://wetruyen.com/",
@@ -112,11 +125,13 @@ export const catalog = {
       "route": "search",
       "note": "",
       "readable": true,
-      "listOnly": false
+      "listOnly": false,
+      "native": "WeTruyen",
+      "pageOnly": false
     },
     {
       "id": "sto9.com",
-      "name": "思兔閱讀",
+      "name": "사토열독",
       "region": "중어권",
       "kind": "mirror",
       "home": "https://sto9.com/",
@@ -128,11 +143,14 @@ export const catalog = {
       "route": "search",
       "note": "",
       "readable": true,
-      "listOnly": false
+      "listOnly": false,
+      "native": "思兔閱讀",
+      "pageOnly": false,
+      "txtMenu": true
     },
     {
       "id": "piaotian.cc",
-      "name": "飄天文學（繁體站）",
+      "name": "표천문학",
       "region": "중어권",
       "kind": "mirror",
       "home": "https://www.piaotian.cc/",
@@ -144,11 +162,13 @@ export const catalog = {
       "route": "search",
       "note": "",
       "readable": true,
-      "listOnly": false
+      "listOnly": false,
+      "native": "飄天文學",
+      "pageOnly": false
     },
     {
       "id": "novelfreely.com",
-      "name": "NovelFreely",
+      "name": "노벨프릴리",
       "region": "영어권",
       "kind": "mirror",
       "home": "https://novelfreely.com/",
@@ -160,11 +180,13 @@ export const catalog = {
       "route": "search",
       "note": "",
       "readable": true,
-      "listOnly": false
+      "listOnly": false,
+      "native": "NovelFreely",
+      "pageOnly": false
     },
     {
       "id": "biquge365.net",
-      "name": "笔趣阁 365",
+      "name": "필취각 365",
       "region": "중어권",
       "kind": "mirror",
       "home": "https://www.biquge365.net/",
@@ -184,11 +206,13 @@ export const catalog = {
         }
       ],
       "readable": true,
-      "listOnly": false
+      "listOnly": false,
+      "native": "笔趣阁 365",
+      "pageOnly": false
     },
     {
       "id": "xbiquge.info",
-      "name": "新笔趣阁小说网",
+      "name": "신필취각소설망",
       "region": "중어권",
       "kind": "mirror",
       "home": "https://www.xbiquge.info/",
@@ -200,11 +224,13 @@ export const catalog = {
       "route": "search",
       "note": "사이트 검색 후 일치하는 항목이 없으면 공개 목록도 확인합니다",
       "readable": true,
-      "listOnly": false
+      "listOnly": false,
+      "native": "新笔趣阁小说网",
+      "pageOnly": false
     },
     {
       "id": "truyenhoan.com",
-      "name": "Truyện Hoàn",
+      "name": "쩐호안",
       "region": "베트남권",
       "kind": "mirror",
       "home": "https://truyenhoan.com/",
@@ -216,11 +242,13 @@ export const catalog = {
       "route": "search",
       "note": "",
       "readable": true,
-      "listOnly": false
+      "listOnly": false,
+      "native": "Truyện Hoàn",
+      "pageOnly": false
     },
     {
       "id": "51shucheng.net",
-      "name": "51书城",
+      "name": "51서성",
       "region": "중어권",
       "kind": "mirror",
       "home": "https://www.51shucheng.net/",
@@ -232,7 +260,9 @@ export const catalog = {
       "route": "search",
       "note": "",
       "readable": true,
-      "listOnly": false
+      "listOnly": false,
+      "native": "51书城",
+      "pageOnly": false
     },
     {
       "id": "estar.jp",
@@ -248,7 +278,9 @@ export const catalog = {
       "route": "search",
       "note": "무료 공개 작품만 지원합니다. 여러 페이지는 한 회차로 묶어 저장합니다",
       "readable": true,
-      "listOnly": false
+      "listOnly": false,
+      "native": "エブリスタ",
+      "pageOnly": false
     },
     {
       "id": "czbooks.net",
@@ -264,11 +296,13 @@ export const catalog = {
       "route": "search",
       "note": "",
       "readable": true,
-      "listOnly": false
+      "listOnly": false,
+      "native": "小說狂人",
+      "pageOnly": false
     },
     {
       "id": "novelfull.com",
-      "name": "NovelFull",
+      "name": "노벨풀",
       "region": "영어권",
       "kind": "mirror",
       "home": "https://novelfull.com/",
@@ -280,7 +314,9 @@ export const catalog = {
       "route": "search",
       "note": "",
       "readable": true,
-      "listOnly": false
+      "listOnly": false,
+      "native": "NovelFull",
+      "pageOnly": false
     },
     {
       "id": "pinellianovel.com",
@@ -296,7 +332,9 @@ export const catalog = {
       "route": "search",
       "note": "",
       "readable": true,
-      "listOnly": false
+      "listOnly": false,
+      "native": "半夏小說",
+      "pageOnly": false
     },
     {
       "id": "trxs.cc",
@@ -312,11 +350,13 @@ export const catalog = {
       "route": "search",
       "note": "사이트가 공개한 추천·최신 목록 안에서 제목을 찾습니다",
       "readable": true,
-      "listOnly": true
+      "listOnly": true,
+      "native": "同人小说网",
+      "pageOnly": false
     },
     {
       "id": "ttks.tw",
-      "name": "天天看小說",
+      "name": "천천간소설",
       "region": "중어권",
       "kind": "mirror",
       "home": "https://ttks.tw/",
@@ -328,11 +368,13 @@ export const catalog = {
       "route": "search",
       "note": "사이트의 최소 요청 간격은 10초입니다",
       "readable": true,
-      "listOnly": false
+      "listOnly": false,
+      "native": "天天看小說",
+      "pageOnly": false
     },
     {
       "id": "uukanshu.cc",
-      "name": "UU看書",
+      "name": "유유간서",
       "region": "중어권",
       "kind": "mirror",
       "home": "https://uukanshu.cc/",
@@ -351,11 +393,13 @@ export const catalog = {
         }
       ],
       "readable": true,
-      "listOnly": false
+      "listOnly": false,
+      "native": "UU看書",
+      "pageOnly": false
     },
     {
       "id": "6ksu.app",
-      "name": "6K小說網",
+      "name": "6K소설망",
       "region": "중어권",
       "kind": "mirror",
       "home": "https://www.6ksu.app/",
@@ -367,11 +411,13 @@ export const catalog = {
       "route": "search",
       "note": "",
       "readable": true,
-      "listOnly": false
+      "listOnly": false,
+      "native": "6K小說網",
+      "pageOnly": false
     },
     {
       "id": "lnmtl.com",
-      "name": "LNMTL",
+      "name": "엘엔엠티엘",
       "region": "영어권",
       "kind": "mirror",
       "home": "https://lnmtl.com/",
@@ -383,11 +429,13 @@ export const catalog = {
       "route": "search",
       "note": "",
       "readable": true,
-      "listOnly": false
+      "listOnly": false,
+      "native": "LNMTL",
+      "pageOnly": false
     },
     {
       "id": "mtlnovel.me",
-      "name": "MTL Novel",
+      "name": "엠티엘 노벨",
       "region": "영어권",
       "kind": "mirror",
       "home": "https://mtlnovel.me/",
@@ -399,11 +447,13 @@ export const catalog = {
       "route": "search",
       "note": "",
       "readable": true,
-      "listOnly": false
+      "listOnly": false,
+      "native": "MTL Novel",
+      "pageOnly": false
     },
     {
       "id": "etruyen.io",
-      "name": "eTruyen",
+      "name": "이쩐",
       "region": "베트남권",
       "kind": "mirror",
       "home": "https://etruyen.io/",
@@ -415,11 +465,13 @@ export const catalog = {
       "route": "search",
       "note": "사이트 검색 후 일치하는 항목이 없으면 공개 목록도 확인합니다",
       "readable": true,
-      "listOnly": false
+      "listOnly": false,
+      "native": "eTruyen",
+      "pageOnly": false
     },
     {
       "id": "yeutruyen.vn",
-      "name": "Yêu Truyện",
+      "name": "예우쩐",
       "region": "베트남권",
       "kind": "mirror",
       "home": "https://yeutruyen.vn/",
@@ -431,11 +483,13 @@ export const catalog = {
       "route": "search",
       "note": "",
       "readable": true,
-      "listOnly": false
+      "listOnly": false,
+      "native": "Yêu Truyện",
+      "pageOnly": false
     },
     {
       "id": "die7.com",
-      "name": "D7小說網",
+      "name": "D7소설망",
       "region": "중어권",
       "kind": "mirror",
       "home": "https://die7.com/",
@@ -454,11 +508,13 @@ export const catalog = {
         }
       ],
       "readable": true,
-      "listOnly": false
+      "listOnly": false,
+      "native": "D7小說網",
+      "pageOnly": false
     },
     {
       "id": "ixdzs.tw",
-      "name": "愛下電子書（繁體站）",
+      "name": "애하전자서",
       "region": "중어권",
       "kind": "mirror",
       "home": "https://ixdzs.tw/",
@@ -470,11 +526,14 @@ export const catalog = {
       "route": "search",
       "note": "공개 목록과 최신 RSS에서 제목을 찾습니다",
       "readable": true,
-      "listOnly": true
+      "listOnly": true,
+      "native": "愛下電子書",
+      "pageOnly": false,
+      "txtMenu": true
     },
     {
       "id": "ixs7.com",
-      "name": "小说旗",
+      "name": "소설기",
       "region": "중어권",
       "kind": "mirror",
       "home": "https://www.ixs7.com/",
@@ -494,11 +553,14 @@ export const catalog = {
         }
       ],
       "readable": true,
-      "listOnly": false
+      "listOnly": false,
+      "native": "小说旗",
+      "pageOnly": false,
+      "txtMenu": true
     },
     {
       "id": "novelfull.net",
-      "name": "NovelFull (net판)",
+      "name": "노벨풀 넷",
       "region": "영어권",
       "kind": "mirror",
       "home": "https://novelfull.net/",
@@ -510,11 +572,13 @@ export const catalog = {
       "route": "search",
       "note": "공개 목록과 사이트맵에서 영문 제목을 찾습니다",
       "readable": true,
-      "listOnly": true
+      "listOnly": true,
+      "native": "NovelFull",
+      "pageOnly": false
     },
     {
       "id": "www.20moon.com",
-      "name": "月亮小說網",
+      "name": "월량소설망",
       "region": "중어권",
       "kind": "mirror",
       "home": "https://www.20moon.com/",
@@ -526,11 +590,13 @@ export const catalog = {
       "route": "search",
       "note": "",
       "readable": true,
-      "listOnly": false
+      "listOnly": false,
+      "native": "月亮小說網",
+      "pageOnly": false
     },
     {
       "id": "www.10sto.com",
-      "name": "思兔小說 (10sto)",
+      "name": "사토소설",
       "region": "중어권",
       "kind": "mirror",
       "home": "https://www.10sto.com/",
@@ -542,11 +608,13 @@ export const catalog = {
       "route": "search",
       "note": "",
       "readable": true,
-      "listOnly": false
+      "listOnly": false,
+      "native": "思兔小說",
+      "pageOnly": false
     },
     {
       "id": "qishuku.org",
-      "name": "奇书库",
+      "name": "기서고",
       "region": "중어권",
       "kind": "mirror",
       "home": "https://qishuku.org/",
@@ -558,11 +626,13 @@ export const catalog = {
       "route": "search",
       "note": "",
       "readable": true,
-      "listOnly": false
+      "listOnly": false,
+      "native": "奇书库",
+      "pageOnly": false
     },
     {
       "id": "xbookcn.app",
-      "name": "书阁 (XBookCN)",
+      "name": "서각",
       "region": "중어권",
       "kind": "mirror",
       "home": "https://xbookcn.app/",
@@ -574,11 +644,13 @@ export const catalog = {
       "route": "search",
       "note": "",
       "readable": true,
-      "listOnly": false
+      "listOnly": false,
+      "native": "書閣",
+      "pageOnly": false
     },
     {
       "id": "tw.hjwzw.com",
-      "name": "黃金屋中文",
+      "name": "황금옥중문",
       "region": "중어권",
       "kind": "mirror",
       "home": "https://tw.hjwzw.com/index.html",
@@ -589,11 +661,13 @@ export const catalog = {
       "route": "search",
       "note": "",
       "readable": true,
-      "listOnly": false
+      "listOnly": false,
+      "native": "黃金屋中文",
+      "pageOnly": false
     },
     {
       "id": "tw.fxnzw.com",
-      "name": "飛翔鳥中文",
+      "name": "비상조중문",
       "region": "중어권",
       "kind": "mirror",
       "home": "https://tw.fxnzw.com/",
@@ -604,7 +678,650 @@ export const catalog = {
       "route": "search",
       "note": "",
       "readable": true,
-      "listOnly": false
+      "listOnly": false,
+      "native": "飛翔鳥中文",
+      "pageOnly": false
+    },
+    {
+      "id": "qbtr.cc",
+      "name": "전본동인소설망",
+      "native": "全本同人小说网",
+      "region": "중어권",
+      "kind": "mirror",
+      "home": "https://www.qbtr.cc/",
+      "searchTemplate": null,
+      "hosts": [
+        "www.qbtr.cc"
+      ],
+      "route": "search",
+      "note": "작품 주소와 회차 제목을 대조한 뒤 본문을 저장합니다",
+      "readable": true,
+      "listOnly": false,
+      "pageOnly": false,
+      "txtMenu": true,
+      "form": [
+        "https://www.qbtr.cc/e/search/index.php",
+        "keyboard",
+        {
+          "show": "title",
+          "classid": "0"
+        }
+      ]
+    },
+    {
+      "id": "95kxs.net",
+      "name": "취애독소설망",
+      "native": "就爱读小说网",
+      "region": "중어권",
+      "kind": "mirror",
+      "home": "https://www.95kxs.net/",
+      "searchTemplate": null,
+      "hosts": [
+        "www.95kxs.net"
+      ],
+      "route": "search",
+      "note": "공개 목록 안의 작품을 검색합니다. 다른 작품은 주소를 붙여 넣으세요",
+      "readable": true,
+      "listOnly": true,
+      "pageOnly": false,
+      "txtMenu": true
+    },
+    {
+      "id": "jpxs123.com",
+      "name": "정품소설망",
+      "native": "精品小說網",
+      "region": "중어권",
+      "kind": "mirror",
+      "home": "https://www.jpxs123.com/",
+      "searchTemplate": null,
+      "hosts": [
+        "www.jpxs123.com"
+      ],
+      "route": "search",
+      "note": "검색 결과에서 작품 페이지를 엽니다. 해당 사이트에서 TXT 메뉴와 이용 조건을 확인하세요",
+      "readable": false,
+      "listOnly": false,
+      "pageOnly": true,
+      "txtMenu": true,
+      "form": [
+        "https://www.jpxs123.com/e/search/indexsearch.php",
+        "keyboard",
+        {
+          "show": "fantitle",
+          "classid": "0"
+        }
+      ],
+      "workPattern": "^(?:/([a-z0-9_]+/\\d+)\\.html|/([a-z0-9_]+/\\d+)\\.html)$"
+    },
+    {
+      "id": "wkzw.org",
+      "name": "문객중문",
+      "native": "文客中文",
+      "region": "중어권",
+      "kind": "mirror",
+      "home": "https://www.wkzw.org/",
+      "searchTemplate": null,
+      "hosts": [
+        "www.wkzw.org"
+      ],
+      "route": "search",
+      "note": "작품 주소와 회차 제목을 대조한 뒤 본문을 저장합니다",
+      "readable": true,
+      "listOnly": false,
+      "pageOnly": false,
+      "txtMenu": true,
+      "form": [
+        "https://www.wkzw.org/modules/article/search.php",
+        "searchkey",
+        {}
+      ]
+    },
+    {
+      "id": "sto66.com",
+      "name": "사토열독 66",
+      "native": "思兔阅读",
+      "region": "중어권",
+      "kind": "mirror",
+      "home": "https://www.sto66.com/",
+      "searchTemplate": null,
+      "hosts": [
+        "www.sto66.com"
+      ],
+      "route": "search",
+      "note": "공개 목록 안의 작품을 검색합니다. 다른 작품은 주소를 붙여 넣으세요",
+      "readable": true,
+      "listOnly": true,
+      "pageOnly": false,
+      "txtMenu": true
+    },
+    {
+      "id": "88xiaoshuo.net",
+      "name": "88소설망",
+      "native": "88小说网",
+      "region": "중어권",
+      "kind": "mirror",
+      "home": "https://www.88xiaoshuo.net/",
+      "searchTemplate": null,
+      "hosts": [
+        "www.88xiaoshuo.net"
+      ],
+      "route": "search",
+      "note": "작품 주소와 회차 제목을 대조한 뒤 본문을 저장합니다",
+      "readable": true,
+      "listOnly": false,
+      "pageOnly": false,
+      "txtMenu": true,
+      "form": [
+        "https://www.88xiaoshuo.net/search.html",
+        "searchkey",
+        {
+          "searchtype": "all"
+        }
+      ]
+    },
+    {
+      "id": "biquge678.com",
+      "name": "필취각 678",
+      "native": "笔趣阁",
+      "region": "중어권",
+      "kind": "mirror",
+      "home": "https://www.biquge678.com/",
+      "searchTemplate": null,
+      "hosts": [
+        "www.biquge678.com"
+      ],
+      "route": "search",
+      "note": "공개 목록 안의 작품을 검색합니다. 다른 작품은 주소를 붙여 넣으세요",
+      "readable": true,
+      "listOnly": true,
+      "pageOnly": false,
+      "txtMenu": false
+    },
+    {
+      "id": "chunbaiwuya.com",
+      "name": "순백오아",
+      "native": "纯白乌鸦小说网",
+      "region": "중어권",
+      "kind": "mirror",
+      "home": "https://www.chunbaiwuya.com/",
+      "searchTemplate": null,
+      "hosts": [
+        "www.chunbaiwuya.com"
+      ],
+      "route": "search",
+      "note": "작품 주소와 회차 제목을 대조한 뒤 본문을 저장합니다",
+      "readable": true,
+      "listOnly": false,
+      "pageOnly": false,
+      "txtMenu": false,
+      "form": [
+        "https://www.chunbaiwuya.com/search/",
+        "searchkey",
+        {}
+      ]
+    },
+    {
+      "id": "d8zw.com",
+      "name": "제8중문망",
+      "native": "第八中文网",
+      "region": "중어권",
+      "kind": "mirror",
+      "home": "https://www.d8zw.com/",
+      "searchTemplate": "https://www.d8zw.com/search.php?q={query}",
+      "hosts": [
+        "www.d8zw.com"
+      ],
+      "route": "search",
+      "note": "작품 주소와 회차 제목을 대조한 뒤 본문을 저장합니다",
+      "readable": true,
+      "listOnly": false,
+      "pageOnly": false,
+      "txtMenu": false
+    },
+    {
+      "id": "deqixss.com",
+      "name": "득기소설망",
+      "native": "得奇小说网",
+      "region": "중어권",
+      "kind": "mirror",
+      "home": "https://www.deqixss.com/",
+      "searchTemplate": null,
+      "hosts": [
+        "www.deqixss.com"
+      ],
+      "route": "search",
+      "note": "공개 목록 안의 작품을 검색합니다. 다른 작품은 주소를 붙여 넣으세요",
+      "readable": true,
+      "listOnly": true,
+      "pageOnly": false,
+      "txtMenu": true
+    },
+    {
+      "id": "hailangxiaoshuo.com",
+      "name": "해랑소설",
+      "native": "海浪小说",
+      "region": "중어권",
+      "kind": "mirror",
+      "home": "https://www.hailangxiaoshuo.com/",
+      "searchTemplate": "https://www.hailangxiaoshuo.com/home/search/index.html?keyword={query}",
+      "hosts": [
+        "www.hailangxiaoshuo.com"
+      ],
+      "route": "search",
+      "note": "작품 주소와 회차 제목을 대조한 뒤 본문을 저장합니다",
+      "readable": true,
+      "listOnly": false,
+      "pageOnly": false,
+      "txtMenu": false
+    },
+    {
+      "id": "i25zw.com",
+      "name": "25중문망",
+      "native": "25中文网",
+      "region": "중어권",
+      "kind": "mirror",
+      "home": "https://www.i25zw.com/",
+      "searchTemplate": null,
+      "hosts": [
+        "www.i25zw.com"
+      ],
+      "route": "search",
+      "note": "작품 주소와 회차 제목을 대조한 뒤 본문을 저장합니다",
+      "readable": true,
+      "listOnly": false,
+      "pageOnly": false,
+      "txtMenu": true,
+      "form": [
+        "https://www.i25zw.com/search.html",
+        "searchkey",
+        {
+          "searchtype": "all"
+        }
+      ]
+    },
+    {
+      "id": "ilwxs.com",
+      "name": "낙문소설",
+      "native": "乐文小说",
+      "region": "중어권",
+      "kind": "mirror",
+      "home": "https://www.ilwxs.com/",
+      "searchTemplate": null,
+      "hosts": [
+        "www.ilwxs.com"
+      ],
+      "route": "search",
+      "note": "작품 주소와 회차 제목을 대조한 뒤 본문을 저장합니다",
+      "readable": true,
+      "listOnly": false,
+      "pageOnly": false,
+      "txtMenu": true,
+      "form": [
+        "https://www.ilwxs.com/search.html",
+        "searchkey",
+        {
+          "searchtype": "all"
+        }
+      ]
+    },
+    {
+      "id": "ipaoshuba.net",
+      "name": "포서파",
+      "native": "泡书吧",
+      "region": "중어권",
+      "kind": "mirror",
+      "home": "https://www.ipaoshuba.net/",
+      "searchTemplate": null,
+      "hosts": [
+        "www.ipaoshuba.net"
+      ],
+      "route": "search",
+      "note": "작품 주소와 회차 제목을 대조한 뒤 본문을 저장합니다",
+      "readable": true,
+      "listOnly": false,
+      "pageOnly": false,
+      "txtMenu": true,
+      "form": [
+        "https://www.ipaoshuba.net/search.html",
+        "searchkey",
+        {
+          "searchtype": "all"
+        }
+      ]
+    },
+    {
+      "id": "jpshu.com",
+      "name": "무명소설망",
+      "native": "无名小说网",
+      "region": "중어권",
+      "kind": "mirror",
+      "home": "https://www.jpshu.com/",
+      "searchTemplate": "https://www.jpshu.com/search.php?q={query}",
+      "hosts": [
+        "www.jpshu.com"
+      ],
+      "route": "search",
+      "note": "작품 주소와 회차 제목을 대조한 뒤 본문을 저장합니다",
+      "readable": true,
+      "listOnly": false,
+      "pageOnly": false,
+      "txtMenu": false
+    },
+    {
+      "id": "m.hwtxt.com",
+      "name": "화문 TXT",
+      "native": "华文小说网",
+      "region": "중어권",
+      "kind": "mirror",
+      "home": "https://m.hwtxt.com/",
+      "searchTemplate": null,
+      "hosts": [
+        "m.hwtxt.com"
+      ],
+      "route": "search",
+      "note": "검색 결과에서 작품 페이지를 엽니다. 해당 사이트에서 TXT 메뉴와 이용 조건을 확인하세요",
+      "readable": false,
+      "listOnly": true,
+      "pageOnly": true,
+      "txtMenu": true,
+      "workPattern": "^(?:/(\\d+_\\d+)/|/(\\d+_\\d+)/)$"
+    },
+    {
+      "id": "motiexs.com",
+      "name": "마철소설",
+      "native": "磨铁小说",
+      "region": "중어권",
+      "kind": "mirror",
+      "home": "https://www.motiexs.com/",
+      "searchTemplate": null,
+      "hosts": [
+        "www.motiexs.com"
+      ],
+      "route": "search",
+      "note": "공개 목록 안의 작품을 검색합니다. 다른 작품은 주소를 붙여 넣으세요",
+      "readable": true,
+      "listOnly": true,
+      "pageOnly": false,
+      "txtMenu": true
+    },
+    {
+      "id": "sto55.com",
+      "name": "사토열독 55",
+      "native": "思兔閱讀",
+      "region": "중어권",
+      "kind": "mirror",
+      "home": "https://sto55.com/",
+      "searchTemplate": null,
+      "hosts": [
+        "sto55.com"
+      ],
+      "route": "search",
+      "note": "작품 주소와 회차 제목을 대조한 뒤 본문을 저장합니다",
+      "readable": true,
+      "listOnly": false,
+      "pageOnly": false,
+      "txtMenu": false,
+      "form": [
+        "https://sto55.com/search",
+        "searchkey",
+        {
+          "action": "login"
+        }
+      ]
+    },
+    {
+      "id": "sudugu.cc",
+      "name": "속독곡",
+      "native": "速读谷",
+      "region": "중어권",
+      "kind": "mirror",
+      "home": "https://www.sudugu.cc/",
+      "searchTemplate": null,
+      "hosts": [
+        "www.sudugu.cc"
+      ],
+      "route": "search",
+      "note": "작품 주소와 회차 제목을 대조한 뒤 본문을 저장합니다",
+      "readable": true,
+      "listOnly": false,
+      "pageOnly": false,
+      "txtMenu": true,
+      "form": [
+        "https://www.sudugu.cc/modules/article/search.php",
+        "searchkey",
+        {
+          "action": "login",
+          "searchtype": "articlename"
+        }
+      ]
+    },
+    {
+      "id": "ttshu8.com",
+      "name": "천천서파",
+      "native": "天天书吧",
+      "region": "중어권",
+      "kind": "mirror",
+      "home": "https://www.ttshu8.com/",
+      "searchTemplate": null,
+      "hosts": [
+        "www.ttshu8.com"
+      ],
+      "route": "search",
+      "note": "작품 주소와 회차 제목을 대조한 뒤 본문을 저장합니다",
+      "readable": true,
+      "listOnly": false,
+      "pageOnly": false,
+      "txtMenu": true,
+      "form": [
+        "https://www.ttshu8.com/search.html",
+        "searchkey",
+        {
+          "searchtype": "all"
+        }
+      ]
+    },
+    {
+      "id": "tushumi.cc",
+      "name": "도서미",
+      "native": "图书迷",
+      "region": "중어권",
+      "kind": "mirror",
+      "home": "https://www.tushumi.cc/",
+      "searchTemplate": null,
+      "hosts": [
+        "www.tushumi.cc"
+      ],
+      "route": "search",
+      "note": "작품 주소와 회차 제목을 대조한 뒤 본문을 저장합니다",
+      "readable": true,
+      "listOnly": false,
+      "pageOnly": false,
+      "txtMenu": true,
+      "form": [
+        "https://www.tushumi.cc/search.html",
+        "searchkey",
+        {
+          "searchtype": "all"
+        }
+      ]
+    },
+    {
+      "id": "yunxuange.com",
+      "name": "운헌각",
+      "native": "云轩阁小说网",
+      "region": "중어권",
+      "kind": "mirror",
+      "home": "https://www.yunxuange.com/",
+      "searchTemplate": "https://www.yunxuange.com/search.php?q={query}",
+      "hosts": [
+        "www.yunxuange.com"
+      ],
+      "route": "search",
+      "note": "작품 주소와 회차 제목을 대조한 뒤 본문을 저장합니다",
+      "readable": true,
+      "listOnly": false,
+      "pageOnly": false,
+      "txtMenu": false
+    },
+    {
+      "id": "zwkan.cc",
+      "name": "중문간",
+      "native": "中文看",
+      "region": "중어권",
+      "kind": "mirror",
+      "home": "https://www.zwkan.cc/",
+      "searchTemplate": null,
+      "hosts": [
+        "www.zwkan.cc"
+      ],
+      "route": "search",
+      "note": "공개 목록 안의 작품을 검색합니다. 다른 작품은 주소를 붙여 넣으세요",
+      "readable": true,
+      "listOnly": true,
+      "pageOnly": false,
+      "txtMenu": true
+    },
+    {
+      "id": "bqgnovels.com",
+      "name": "신필취각 노벨",
+      "native": "新笔趣阁",
+      "region": "중어권",
+      "kind": "mirror",
+      "home": "https://www.bqgnovels.com/",
+      "searchTemplate": null,
+      "hosts": [
+        "www.bqgnovels.com"
+      ],
+      "route": "search",
+      "readable": true,
+      "listOnly": true,
+      "pageOnly": false,
+      "txtMenu": false,
+      "note": "공개 목록에서 제목을 찾거나 작품 주소를 붙여 넣으세요."
+    },
+    {
+      "id": "xbiquge345.com",
+      "name": "필취각 345",
+      "native": "笔趣阁",
+      "region": "중어권",
+      "kind": "mirror",
+      "home": "https://www.xbiquge345.com/",
+      "searchTemplate": null,
+      "hosts": [
+        "www.xbiquge345.com"
+      ],
+      "route": "search",
+      "readable": true,
+      "listOnly": false,
+      "pageOnly": false,
+      "txtMenu": false,
+      "note": "작품과 회차 제목을 확인하고 공개 본문을 저장합니다.",
+      "form": [
+        "https://www.xbiquge345.com/s.php",
+        "s",
+        {
+          "type": "articlename",
+          "submit": ""
+        }
+      ]
+    },
+    {
+      "id": "biqu520.com",
+      "name": "필취각 520",
+      "native": "笔趣阁小说网",
+      "region": "중어권",
+      "kind": "mirror",
+      "home": "https://www.biqu520.com/",
+      "searchTemplate": "https://www.biqu520.com/search.php?q={query}",
+      "hosts": [
+        "www.biqu520.com"
+      ],
+      "route": "search",
+      "readable": true,
+      "listOnly": false,
+      "pageOnly": false,
+      "txtMenu": false,
+      "note": "작품과 회차 제목을 확인하고 공개 본문을 저장합니다."
+    },
+    {
+      "id": "biquge78.cc",
+      "name": "필취각 78",
+      "native": "笔趣阁",
+      "region": "중어권",
+      "kind": "mirror",
+      "home": "https://www.biquge78.cc/",
+      "searchTemplate": null,
+      "hosts": [
+        "www.biquge78.cc"
+      ],
+      "route": "search",
+      "readable": true,
+      "listOnly": false,
+      "pageOnly": false,
+      "txtMenu": false,
+      "note": "작품과 회차 제목을 확인하고 공개 본문을 저장합니다.",
+      "form": [
+        "https://www.biquge78.cc/search/",
+        "searchkey",
+        {}
+      ]
+    },
+    {
+      "id": "aoyedown.com",
+      "name": "오야전자서",
+      "native": "熬夜电子书",
+      "region": "중어권",
+      "kind": "mirror",
+      "home": "https://www.aoyedown.com/",
+      "searchTemplate": null,
+      "hosts": [
+        "www.aoyedown.com"
+      ],
+      "route": "search",
+      "readable": false,
+      "listOnly": true,
+      "pageOnly": true,
+      "txtMenu": true,
+      "note": "공개 목록의 작품을 새 탭으로 엽니다. 원문 사이트에서 TXT 메뉴와 이용 조건을 확인하세요.",
+      "workPattern": "^/txt/(\\d+)\\.html$"
+    },
+    {
+      "id": "zei8.vip",
+      "name": "적파망",
+      "native": "贼吧网",
+      "region": "중어권",
+      "kind": "mirror",
+      "home": "https://www.zei8.vip/",
+      "searchTemplate": null,
+      "hosts": [
+        "www.zei8.vip"
+      ],
+      "route": "search",
+      "readable": false,
+      "listOnly": true,
+      "pageOnly": true,
+      "txtMenu": true,
+      "note": "공개 목록의 작품을 새 탭으로 엽니다. 원문 사이트에서 TXT 메뉴와 이용 조건을 확인하세요.",
+      "workPattern": "^/txt/(\\d+)\\.html$"
+    },
+    {
+      "id": "jingjiaoba.com",
+      "name": "정교파",
+      "native": "精校吧",
+      "region": "중어권",
+      "kind": "mirror",
+      "home": "https://www.jingjiaoba.com/",
+      "searchTemplate": null,
+      "hosts": [
+        "www.jingjiaoba.com"
+      ],
+      "route": "search",
+      "readable": false,
+      "listOnly": true,
+      "pageOnly": true,
+      "txtMenu": true,
+      "note": "공개 목록의 작품을 새 탭으로 엽니다. 원문 사이트에서 TXT 메뉴와 이용 조건을 확인하세요.",
+      "workPattern": "^/(\\d+)\\.html$"
     }
   ],
   "excluded": [
@@ -659,10 +1376,6 @@ export const catalog = {
     {
       "id": "novelzh.com",
       "reason": "홈페이지와 제목 검색 · 응답이 다른 사이트로 반복 이동"
-    },
-    {
-      "id": "d8zw.com",
-      "reason": "두 작품에서 반복 HTTP 502/목차 불완전 · 홈페이지가 다른 사이트로 이동"
     },
     {
       "id": "truyen.tamhoan.com",

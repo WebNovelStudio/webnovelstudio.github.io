@@ -15,9 +15,9 @@
   <link rel="apple-touch-icon" href="../assets/brand/wns-192.png">
   <link rel="stylesheet" href="../site-redesign.css">
   <link rel="stylesheet" href="../site-webtools088.css">
-  <link rel="stylesheet" href="search.css?v=088-p7">
+  <link rel="stylesheet" href="search.css?v=089-2">
   <script type="module" src="../site-nav-webtools088.js"></script>
-  <script type="module" src="search.js?v=088-p7"></script>
+  <script type="module" src="search.js?v=089-2"></script>
 </head>
 <body class="web-tools-page search-page">
   <a class="skip" href="#main">본문으로 이동</a>
@@ -44,7 +44,7 @@
     <div class="search-workspace">
       <div class="tool-heading">
         <div class="tool-title"><span class="tool-mark"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1Zm0 0v14M6 9l2 .4M6 13l2 .4"/></svg></span><h1>웹소설 검색기</h1>
-          <a class="mod-version" href="https://github.com/WebNovelStudio/WebNovelStudio-Mods/releases/tag/mod-web-novel-search-v0.8.8" target="_blank" rel="noopener noreferrer">MOD 0.8.8</a>
+          <a class="mod-version" href="https://github.com/WebNovelStudio/WebNovelStudio-Mods/releases/tag/mod-web-novel-search-v0.8.8" target="_blank" rel="noopener noreferrer" title="웹 0.8.9 · 기반 PC 모드 0.8.8 열기">웹 0.8.9</a>
         </div>
         <div class="workspace-tabs" role="tablist" aria-label="검색기 화면">
           <button id="search-tab" role="tab" aria-controls="search-view" aria-selected="true" type="button"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><span>검색</span></button>
@@ -100,6 +100,9 @@
               <button id="see-book" class="flat" type="button" hidden>작품 정보 보기 <svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></button>
             </div>
             <div id="reader" hidden>
+              <a id="toc-book-page" class="button quiet" hidden target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer" title="원문 사이트에서 TXT 다운로드 메뉴와 이용 조건을 확인하세요">
+                작품 페이지 열기 <span aria-hidden="true">↗</span><span class="toc-txt-label">TXT 메뉴</span>
+              </a>
               <div id="chapter-work"></div>
               <div class="actions check-controls">
                 <button id="check-all" class="flat" type="button">전체 선택</button>
@@ -172,7 +175,7 @@
               <div class="source-filters" aria-label="출처 필터">
                 <label>종류<select id="source-kind"><option value="all">전체</option><option value="official">공식 연재처</option><option value="mirror">미러</option></select></label>
                 <label>언어권<select id="source-region"><option value="all">전체</option></select></label>
-                <label>검색 방식<select id="source-route"><option value="all">전체</option><option value="search">사이트 검색</option><option value="home">공개 목록 검색</option></select></label>
+                <label>검색 방식<select id="source-route"><option value="all">전체</option><option value="search">사이트 검색</option><option value="home">공개 목록 검색</option><option value="readable">직접 TXT 저장</option><option value="menu">본문 + TXT 메뉴</option><option value="page">작품 페이지 연결</option></select></label>
               </div>
             </div>
             <ul class="source-list" id="source-list" aria-labelledby="source-list-title"></ul>
@@ -208,8 +211,9 @@
       </section>
       <section id="downloads-view" role="tabpanel" aria-labelledby="downloads-tab" hidden>
         <div class="downloads-panel">
-          <div class="downloads-heading"><h2>다운로드 관리</h2><span id="download-source-count" class="muted"></span></div>
-          <p class="muted">원문과 진행 기록은 이 브라우저에만 저장됩니다. 탭을 다시 열어 이어서 저장할 수 있습니다. 사이트 데이터를 지우기 전에 ‘TXT 받기’로 파일을 내려받으세요.</p>
+          <div class="downloads-heading"><h2>다운로드 관리</h2><span id="download-source-count" class="muted"></span>
+            <button id="reset-jobs" type="button" class="button quiet" disabled>목록 초기화</button></div>
+          <p class="muted">원문과 진행 기록은 이 브라우저에만 저장됩니다. 연결이 돌아오거나 탭을 다시 열면 진행 중이던 작업이 자동으로 이어집니다. 직접 중지한 작업은 유지됩니다. 사이트 데이터를 지우기 전에 ‘TXT 받기’로 파일을 내려받으세요.</p>
           <p id="queue-error" role="alert"></p>
           <div id="jobs"></div>
           <div class="download-empty" id="no-jobs">
@@ -220,7 +224,7 @@
         </div>
       </section>
     </div>
-    <footer class="search-footer"><span id="registry-summary">MOD 0.8.8 등록 출처</span><span>번역할 때 선택한 원문이 Google 번역으로 전송됩니다. 이용이 허용된 공개 회차만 저장하세요.</span></footer>
+    <footer class="search-footer"><span id="registry-summary">웹 0.8.9 등록 출처</span><span>번역할 때 선택한 원문이 Google 번역으로 전송됩니다. 이용이 허용된 공개 회차만 저장하세요.</span></footer>
     <noscript>웹소설 검색기를 사용하려면 브라우저에서 자바스크립트를 켜 주세요.</noscript>
   </main>
 </body>

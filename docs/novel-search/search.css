@@ -70,8 +70,25 @@
 .illustration .haze {fill:var(--accent-soft);opacity:.5}
 #see-book {color:var(--accent-text)}
 .scroller {overflow:auto;min-height:0;flex:1;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--strong-line) transparent}
-#work-list button {display:grid;position:relative;gap:6px;text-align:left;width:100%;border:0;background:transparent;color:var(--text);border-bottom:1px solid var(--line);padding:15px 18px;font-size:15px;line-height:1.45;overflow-wrap:anywhere}
+#work-list :is(button,a) {display:grid;text-decoration:none;box-sizing:border-box;position:relative;gap:6px;text-align:left;width:100%;border:0;background:transparent;color:var(--text);border-bottom:1px solid var(--line);padding:15px 18px;font-size:15px;line-height:1.45;overflow-wrap:anywhere}
 #work-list strong {font-weight:630}
+/* 작품 페이지 연결은 색상과 문구로 구분한다. 긴 도메인은 모바일에서 줄바꿈한다. */
+.work-site {min-width:0;overflow-wrap:anywhere}
+.work-extra {font-size:12px;line-height:1.45;color:var(--muted)}
+#work-list .work-external {
+  --link-fg:#17695f; --link-bg:#e5f5ef;
+  color:var(--link-fg);background:color-mix(in srgb,var(--link-bg) 48%,var(--surface));
+  box-shadow:inset 3px 0 var(--link-fg)
+}
+@media (prefers-color-scheme:dark) {
+  #work-list .work-external {--link-fg:#87dbca;--link-bg:#1c3a37}
+}
+#work-list .work-external:hover {background:var(--link-bg)}
+#work-list .work-external .link-tag {background:var(--link-bg);color:var(--link-fg);border:1px solid color-mix(in srgb,var(--link-fg) 36%,transparent)}
+#work-list a:focus-visible {outline:2px solid var(--accent);outline-offset:-3px}
+@media(max-width:475px) {
+  :is(.work-external,.work-menu) .work-meta {flex-wrap:wrap}
+}
 .work-meta {display:flex;align-items:baseline;gap:7px;color:var(--muted);font-size:12px}
 .work-meta span:first-child {flex:none;display:inline-block;font-size:11px;font-weight:600;line-height:18px;padding:0 5px;border-radius:4px}
 .work-meta .mirror {color:var(--muted);background:var(--soft)}
@@ -305,4 +322,30 @@
   #search-query::placeholder {font-size:12px}
   .query-controls .button {padding-inline:7px}
   .pane-head {padding-inline:10px}
+}
+
+/* 원문 사이트의 TXT 메뉴는 선택·저장 도구와 분리하고 목차 스크롤 시에도 보이게 둔다. */
+#toc-book-page:not([hidden]) {display:flex;align-items:center;justify-content:center;gap:6px;margin:12px 14px 0;min-height:40px;padding:7px 9px;color:var(--accent-text);font-size:13px;line-height:1.4;flex-wrap:wrap}
+#toc-book-page:hover {background:var(--accent-soft)}
+.toc-txt-label {background:var(--accent-soft);border-radius:4px;font-size:11px;padding:2px 6px}
+@media (max-width:950px) {#toc-book-page:not([hidden]) {min-height:44px}}
+
+/* 출처가 제공하는 TXT 메뉴와 웹 도구 자체의 TXT 저장을 구분한다. */
+:root {--menu-ink:#664596;--menu-tint:#f8f5fd;--menu-chip:#ede5fa;--menu-active:#e8ddfb;--menu-line:#9266c8}
+@media (prefers-color-scheme:dark) {
+  :root {--menu-ink:#d1b4fa;--menu-tint:#262435;--menu-chip:#38304d;--menu-active:#40345a;--menu-line:#b292ee}
+}
+#work-list button.work-menu {color:var(--menu-ink);background:var(--menu-tint);box-shadow:inset 3px 0 var(--menu-line)}
+#work-list button.work-menu:hover {background:var(--menu-chip)}
+#work-list button.work-menu[aria-pressed=true] {background:var(--menu-active);box-shadow:inset 4px 0 var(--menu-line),inset 0 0 0 1px var(--menu-line)}
+#work-list .menu-tag,.row-labels .menu-tag {color:var(--menu-ink);background:var(--menu-chip);border:1px solid color-mix(in srgb,var(--menu-line) 42%,transparent)}
+
+.downloads-heading {align-items:center;justify-content:flex-start;gap:10px 14px}
+#reset-jobs {margin-inline-start:auto;color:var(--danger);min-height:40px}
+#reset-jobs:disabled {color:var(--muted);opacity:.65}
+#reset-jobs:not(:disabled):hover {border-color:currentColor}
+.job .job-repairs {white-space:pre-wrap;overflow-wrap:anywhere}
+@media (max-width:600px) {
+  #download-source-count {order:3;width:100%}
+  #reset-jobs {min-height:44px;padding:7px 10px}
 }

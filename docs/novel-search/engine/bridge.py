@@ -1,14 +1,18 @@
 """0.8.8의 동기식 공개 문서 판독기를 브라우저 전용 작업자로 연결한다."""
 import io
+import hashlib
+import text_recovery as recovery
 import chapter_access
 import estar
 import web_sources
+import mirror_reader as mirrors
 import json
 from dataclasses import asdict, replace
 from email.message import Message
 from functools import lru_cache
 from urllib.error import HTTPError
 from urllib.parse import urljoin
+import re
 
 import chapter_sources as chapters
 import search_sources as search
@@ -49,6 +53,15 @@ class Relay:
                 raise search.SourceBlocked(meta['error'], kind='access', address=address)
             if status != 200:
                 raise HTTPError(address, status, meta['error'], {}, None)
+            # 일부 95kxs 공개 문서는 헤더 없이 gzip으로 돌아오므로 해제 후에도 원래 크기 한도를 지킨다.
+            if self.redirect.domain=='95kxs.net' and body.startswith(b'\x1f\x8b'):
+                import gzip
+                with gzip.GzipFile(fileobj=io.BytesIO(body)) as zipped:
+                    body=zipped.read(4194305)
+                if len(body)>4194304:
+                    raise ValueError('원문 문서 크기를 초과했습니다.')
+            global _document_url
+            _document_url = address
             response = io.BytesIO(body)
             response.url = address
             response.status = status
@@ -85,6 +98,10 @@ def browser_catalog(page, work, address, offset):
 
 
 chapters._profile_catalog = browser_catalog
+# 웹 전용 출처는 등록된 호스트 안에서만 읽고 회차별 주소 검사는 mirror_reader에서 수행한다.
+_pc_belongs = search._belongs
+search._belongs = lambda url,domain: (mirrors.local(url,domain) if domain in mirrors.ROUTES
+                                      else _pc_belongs(url,domain))
 search.build_opener = lambda *handlers: Relay(handlers[-1])
 search._localized_title = chinese
 search.sleep = lambda seconds: None
@@ -114,8 +131,10 @@ class BrowserWorkers:
     direct = bing = duckduckgo = Pool()
 
 
-def dispatch(item):
+def _dispatch(item):
     action, domain = item['action'], item['domain']
+    if domain in mirrors.ROUTES:
+        return mirrors.dispatch(item)
     row = search.SOURCE_ROWS[domain]
     if action == 'search':
         update = web_sources.find(domain, item['query'])
@@ -151,7 +170,15 @@ def dispatch(item):
         else:
             work = web_sources.normalize_result(work)
             info = chapters.open_work(work)
-        return dict(work=asdict(work), info=asdict(info))
+        result = dict(work=asdict(work), info=asdict(info))
+        # 소설기의 목차와 작품 소개는 경로가 다르다. 이미 읽은 목차의 동일 작품 링크만 사용한다.
+        if domain == 'ixs7.com' and (match := re.fullmatch(r'https://www[.]ixs7[.]com/shu/(\d+)/',work.url)):
+            expected = 'https://www.ixs7.com/info-' + match[1] + '.html'
+            raw, final = public_html(work.url,domain)
+            if any(u == expected and search.title_key(t) == search.title_key(info.title or work.title)
+                   for u,t in mirrors._links(mirrors.Page(raw).root,final)):
+                result['bookPage'] = expected
+        return result
     if action == 'more':
         cursor = item['cursor']
         if isinstance(cursor, dict):
@@ -166,6 +193,70 @@ def dispatch(item):
         return dict(title=title, text=text)
     raise ValueError('이 출처는 원문 사이트에서 열어 주세요.')
 
+
+_source = ''
+_document_url = ''
+_notes = []
+_ocr_notes = {}
+
+def _mark(reason):
+    if reason not in _notes:
+        _notes.append(reason)
+
+def _recognize(source):
+    if not _source:
+        return '[이미지 확인 필요]'
+    address = source if source.startswith('data:') else urljoin(_document_url,source)
+    data = address.startswith('data:')
+    permitted = (data and len(address)<1460000 and re.match(r'data:image/(?:png|jpeg|webp);base64,',address,re.I)
+                 or not data and address.startswith('https://') and len(address)<2048 and
+                 search._belongs(address,_source) and re.search(r'.(png|jpe?g|webp)(?:?|$)',address,re.I))
+    if permitted:
+        ref = 'image:' + hashlib.sha256(address.encode('utf-8')).hexdigest()
+        key = (ref,None)
+        if key not in _current:
+            raise FetchNeeded(dict(site=_source,url=address,media='text-image',ref=ref))
+        meta, content = _current[key]
+        if meta['status']==200 and content:
+            _mark('이미지 문자 인식 · 원문 대조 권장')
+            return content.decode('utf-8')
+    _mark('이미지 확인 필요')
+    return '[이미지 확인 필요]'
+
+def _arrange(page, article, **options):
+    return recovery.arrange(page,article,_recognize,_mark,**options)
+
+def _decode(data,declared,preferred):
+    if _source:
+        return recovery.decode(data,declared,preferred,_mark)
+    return recovery._original_decode(data,declared,preferred)
+
+def _validate(chapter,title,text):
+    return recovery.validate(chapter,title,text,_mark)
+
+# 원본 PC 모듈은 보존하고 회차를 읽는 경로에서만 웹 전용 검증기를 사용한다.
+chapters.require_document_order = mirrors.require_document_order = estar.require_document_order = _arrange
+chapters.validate_episode = mirrors.validate_episode = estar.validate_episode = _validate
+search._decode_public = _decode
+
+def dispatch(item):
+    global _source,_document_url,_notes
+    _source = item['domain'] if item['action']=='chapter' else ''
+    _document_url = item.get('chapter',{}).get('url','')
+    _notes = []
+    try:
+        result = _dispatch(item)
+        if _source:
+            # PC 모듈의 최근 회차 캐시에서도 같은 보정 기록을 돌려준다.
+            memo = (_source,item['chapter']['url'],item.get('page'),hash(result.get('text','')))
+            if _notes:
+                if len(_ocr_notes)>=64:
+                    _ocr_notes.pop(next(iter(_ocr_notes)))
+                _ocr_notes[memo]=list(_notes)
+            result['notes']=_ocr_notes.get(memo,[])
+        return result
+    finally:
+        _source = ''
 
 def step(key, item, meta, body):
     global _current

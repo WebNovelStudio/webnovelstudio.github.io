@@ -1,9 +1,9 @@
 // 기존 링크 전용 목록이 브라우저에 남아 있어도 검색 경로가 포함된 목록을 읽는다.
-import {catalog} from './catalog-088.js?v=088-p7';
+import {catalog} from './catalog-088.js?v=089-2';
 
-import {connected, read} from './client.js?v=088-p7';
-import {openBook, closeBook, showPane} from './reader.js?v=088-p7';
-import {initQueue} from './downloads.js?v=088-p7';
+import {connected, read} from './client.js?v=089-2';
+import {openBook, closeBook, showPane} from './reader.js?v=089-2';
+import {initQueue} from './downloads.js?v=089-2';
 
 const pageSize = 20;
 const byId = id => document.getElementById(id);
@@ -52,6 +52,17 @@ let submittedInput = '';
 function regionOrder(name) {
   const index = languageOrder.indexOf(name);
   return index < 0 ? languageOrder.length : index;
+}
+
+// 번역명, 원래 사이트 이름, 도메인을 고정 순서로 표시해 비슷한 이름의 출처를 구별한다.
+function sourceLabel(site) {
+  return site.name + '(' + site.native + ') ' + site.id;
+}
+function pageAddress(url, site) {
+  const value=permittedAddress(url,site);
+  if (!site.pageOnly || !value || !site.workPattern) return null;
+  const parsed=new URL(value);
+  return !parsed.search && !parsed.hash && new RegExp(site.workPattern).test(parsed.pathname) ? value : null;
 }
 
 function kindLabel(site) {
@@ -109,6 +120,9 @@ function matchingSites() {
     if (kindFilter.value !== 'all' && site.kind !== kindFilter.value) return false;
     if (regionFilter.value !== 'all' && site.region !== regionFilter.value) return false;
     if (routeFilter.value === 'search' && site.listOnly) return false;
+    if (routeFilter.value === 'readable' && !readable(site)) return false;
+    if (routeFilter.value === 'menu' && !(readable(site) && site.txtMenu)) return false;
+    if (routeFilter.value === 'page' && !site.pageOnly) return false;
     if (routeFilter.value === 'home' && !site.listOnly) return false;
     return true;
   });
@@ -148,7 +162,7 @@ function renderDetail() {
   details.hidden = !site;
   if (!site) return;
   byId('source-name').textContent = site.name;
-  byId('source-domain').textContent = site.id;
+  byId('source-domain').textContent = site.native + ' · ' + site.id;
   byId('source-kind-label').textContent = kindLabel(site);
   byId('source-region-label').textContent = site.region;
   const action = sourceAction(site);
@@ -170,7 +184,7 @@ function renderDetail() {
   cap('cap-link', site.searchTemplate ? '연결 지원' : '사이트 열기', Boolean(site.searchTemplate));
   cap('cap-search', site.listOnly ? '공개 목록 안에서 검색' : '사이트 제목 검색', site.route === 'search');
   cap('cap-preview', readable(site) ? '공개 회차' : '작품 정보', readable(site));
-  cap('cap-download', readable(site) ? '공개 회차' : '원문 사이트 이용', readable(site));
+  cap('cap-download', readable(site) ? (site.txtMenu ? '공개 회차 · 원문 TXT 메뉴' : '공개 회차') : '원문 사이트 이용', readable(site));
   byId('source-availability').textContent = (site.note ? site.note + '. ' : '') +
     (connected ? '사이트의 자동 조회 제한과 사람 확인 여부에 따라 달라질 수 있습니다.' : '검색 서버 연결 전 · 원문 링크만 이용할 수 있습니다.');
 }
@@ -184,6 +198,8 @@ function createSourceRow(site) {
   select.append(element('strong', '', site.name), element('span', 'row-domain', site.id));
   const labels = element('span', 'row-labels');
   labels.append(element('span', '', kindLabel(site)), element('span', '', site.region));
+  if(site.pageOnly) labels.append(element('span','link-tag','작품 페이지 ↗'));
+  else if(site.txtMenu) labels.append(element('span','menu-tag','TXT 메뉴'));
   if(site.listOnly) labels.append(element('span','','공개 목록'));
   select.append(labels);
   select.addEventListener('click', () => showDetail(site.id, true));
@@ -310,7 +326,7 @@ for (const name of regionNames) {
   option.value = name;
   regionFilter.append(option);
 }
-byId('registry-summary').textContent = 'MOD ' + catalog.version + ' · 등록 출처 ' + sites.length + '곳 · 공개 목록 검색 ' + listCount + '곳';
+byId('registry-summary').textContent = '웹 ' + catalog.version + ' · 등록 출처 ' + sites.length + '곳 · 공개 목록 검색 ' + listCount + '곳';
 byId('download-source-count').textContent = '공개 회차 저장 지원 ' + sites.filter(readable).length + '곳';
 if (!connected) byId('query-hint').textContent = '검색 서버가 아직 연결되지 않았습니다. 등록된 사이트의 링크는 이용할 수 있습니다.';
 for (const s of sites) {
@@ -322,8 +338,8 @@ for (const s of sites) {
     group.label = kindLabel(s) + ' · ' + s.region;
     scope.append(group);
   }
-  const option=new Option(s.name+(s.listOnly?' · 공개 목록':''), s.id);
-  option.title=s.id;
+  const option=new Option(s.name+(s.pageOnly?' · 작품 페이지 ↗':s.listOnly?' · 공개 목록':''), s.id);
+  option.title=sourceLabel(s);
   group.append(option);
 }
 for (const item of catalog.excluded) byId('excluded').append(element('li','',item.id+' · '+item.reason));
@@ -354,6 +370,20 @@ form.addEventListener('submit', event => {
     selectedId = address.siteId;
     submittedInput = value;
     renderList();
+    const site=siteById.get(address.siteId);
+    // 링크 전용 출처의 직접 입력도 검증된 작품 주소만 열도록 표시한다.
+    if (site?.pageOnly) {
+      const url=pageAddress(address.url,site);
+      if (!url) {
+        showStatus('해당 출처의 작품 소개 주소를 입력하세요.',true);
+        return;
+      }
+      works=[{title:'원문 작품 페이지 열기',domain:site.id,url,via:'작품 주소 입력'}];
+      drawWorks();
+      byId('result-count').textContent='1';
+      showStatus('검색 결과에서 작품 페이지를 열어 TXT 메뉴를 확인하세요.');
+      return;
+    }
     if (!connected) registry.showModal();
     byId('result-message').textContent='주소로 연 작품';
     byId('result-hint').textContent='다른 작품을 찾으려면 제목으로 검색하세요.';
@@ -463,24 +493,41 @@ scope.addEventListener('change',()=>{
 
 function drawWorks() {
   const items = document.createDocumentFragment();
-  const current = byId('book-link').href;
+  // 작품 소개 URL이 목차 URL과 달라도 검색 중에 선택한 행은 유지한다.
+  const current = byId('book-link').dataset.resultUrl;
   const lastFocus = document.activeElement?.dataset?.work;
   const start = workList.scrollTop;
   for (const work of works.slice(0,shown)) {
     const site = siteById.get(work.domain);
-    const btn = element('button');
-    btn.type = 'button';
-    btn.dataset.work = work.url;
-    btn.setAttribute('aria-pressed',String(current === work.url));
+    // TXT 메뉴를 직접 확인할 때는 실제 링크를 쓴다. 새 탭에서 열고 현재 검색과 저장 작업을 유지한다.
+    const link=site.pageOnly;
+    const menu=site.txtMenu && !link;
+    const btn=element(link?'a':'button',link?'work-external':menu?'work-menu':'');
+    if (link) {
+      const href=pageAddress(work.url,site);
+      if (!href) continue;
+      btn.href=href;
+      btn.target='_blank';
+      btn.rel='noopener noreferrer';
+      btn.referrerPolicy='no-referrer';
+    } else {
+      btn.type='button';
+      btn.setAttribute('aria-pressed',String(current===work.url));
+      btn.addEventListener('click',()=>{
+        for (const row of workList.querySelectorAll('button')) row.setAttribute('aria-pressed',String(row===btn));
+        openBook(work,startJob);
+      });
+    }
+    btn.dataset.work=work.url;
     const meta=element('span','work-meta');
-    meta.append(element('span',site.kind==='official' ? 'official' : 'mirror',site.kind==='official' ? '공식' : '미러'),
-      element('span','',[site.name,work.author,work.episodes && work.episodes+'회'].filter(Boolean).join(' · ')));
-    btn.title=[work.title,work.via].filter(Boolean).join(' · ');
+    const badge=link ? element('span','link-tag','작품 페이지 ↗')
+                     : menu ? element('span','menu-tag','본문 + TXT 메뉴')
+                     : element('span',site.kind==='official'?'official':'mirror',site.kind==='official'?'공식':'본문');
+    meta.append(badge,element('span','work-site',sourceLabel(site)));
+    btn.title=[work.title,sourceLabel(site),link?'원문 사이트의 TXT 메뉴 확인 · 새 탭에서 열기':menu?'공개 본문 읽기 · 목차에서 사이트 TXT 메뉴 열기':work.via].filter(Boolean).join(' · ');
     btn.append(element('strong','',work.title),meta);
-    btn.addEventListener('click',()=>{
-      for(const row of workList.children) row.setAttribute('aria-pressed',String(row===btn));
-      openBook(work,startJob);
-    });
+    const extra=[work.author, work.episodes && work.episodes+'회',link && '원문 사이트에서 TXT 메뉴 확인'].filter(Boolean);
+    if (extra.length) btn.append(element('span','work-extra',extra.join(' · ')));
     items.append(btn);
   }
   results.hidden=works.length===0;
@@ -547,7 +594,7 @@ function filters() {
 function receipt(site, text, kind='manual') {
   const row = element('li');
   const link = element('a');
-  setLink(link,{...sourceAction(site),label:site.name});
+  setLink(link,{...sourceAction(site),label:sourceLabel(site)});
   row.dataset.kind=kind;
   row.hidden=filter!=='all'&&kind!==filter;
   row.append(link,element('span','result-type',labels[kind]),element('span','receipt-info',text));
@@ -591,7 +638,7 @@ async function searchWorks(value,selected) {
       try {
         const update = await read({action:'search',query:value,domain:site.id},signal);
         if (signal.aborted) return;
-        const found = update.works.filter(w=>w.title && w.domain===site.id && permittedAddress(w.url,site));
+        const found = update.works.filter(w=>w.title && w.domain===site.id && (site.pageOnly ? pageAddress(w.url,site) : permittedAddress(w.url,site)));
         const state = update.state;
         const kind=outcome(state,found.length);
         receipt(site,[found.length ? found.length+'건' : '',explain(state,kind)].filter(Boolean).join(' · '),kind);
@@ -599,7 +646,8 @@ async function searchWorks(value,selected) {
           works.push(...found);
           works.sort((a,b)=>Number(siteById.get(a.domain).kind==='mirror')-
             Number(siteById.get(b.domain).kind==='mirror') ||
-            Number(b.title===value)-Number(a.title===value));
+            Number(b.title===value)-Number(a.title===value) ||
+            Number(siteById.get(a.domain).pageOnly)-Number(siteById.get(b.domain).pageOnly));
           drawWorks();
         }
       } catch(e) {
@@ -643,11 +691,11 @@ byId('next-results').addEventListener('click',()=>{
 byId('close-book').addEventListener('click',()=>{
   closeBook();
   if (!results.hidden) drawWorks();
-  (workList.querySelector('button') || query).focus({preventScroll:true});
+  (workList.querySelector('[data-work]') || query).focus({preventScroll:true});
 });
 
 // 출처와 내역은 독서 영역을 밀어내지 않도록 별도 대화상자에서 표시한다.
-byId('receipt-note').textContent='‘공개 목록’은 사이트에서 제공하는 목록에 있는 작품만 찾습니다. 목록 밖의 작품은 작품 주소로 확인하세요. 출처 이름을 누르면 해당 사이트가 열립니다.';
+byId('receipt-note').textContent='‘공개 목록’은 사이트에서 제공하는 목록에 있는 작품만 찾습니다. ‘본문’과 ‘본문 + TXT 메뉴’는 모두 웹 도구에서 TXT 저장을 지원합니다. 보라색은 목차 위에 원문 링크가 있습니다. 청록색 ‘작품 페이지 ↗’는 원문 사이트를 새 탭으로 엽니다. 목록 밖의 작품은 작품 주소로 확인하세요. 출처 이름을 누르면 해당 사이트가 열립니다.';
 byId('receipts-open').onclick=()=>receipts.showModal();
 byId('sources-open').onclick=()=>{showList();registry.showModal();};
 for(const btn of document.querySelectorAll('[data-close]'))btn.onclick=()=>btn.closest('dialog').close();

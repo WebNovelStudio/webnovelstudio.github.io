@@ -1,3 +1,4 @@
+import {catalog} from './catalog-088.js?v=089-2';
 // 배포 시 connect.mjs가 지정한 한 곳에만 전송한다. 주소를 검색어에서 읽지 않는다.
 const local = ['localhost','127.0.0.1'].includes(location.hostname);
 const base = local ? location.origin : document.querySelector('meta[name="search-api"]').content;
@@ -143,7 +144,8 @@ async function fetchDocument(request, task) {
       if (![408,429,500,502,503,504].includes(reply.status)) break;
       const transientToc = !robots && !request.form && ['open','more'].includes(task.item.action)
         && [502,503,504].includes(reply.status) && !/사람 확인|접근 제한/.test(meta.error);
-      if (!chapter && (reply.status === 429 || after || (meta.error.includes('출처 응답') && !transientToc))) break;
+      const retrySearch=task.item.action==='search' && !request.form && [502,503,504].includes(reply.status);
+      if (!chapter && (reply.status === 429 || after || (meta.error.includes('출처 응답') && !transientToc && !retrySearch))) break;
     } catch {
       signal.throwIfAborted();
       meta.status = 503;
@@ -155,6 +157,57 @@ async function fetchDocument(request, task) {
   return {meta,body:new Uint8Array()};
 }
 
+// 공개 문서에 포함된 본문 이미지 한 장씩만 요청한다. 인식한 글자는 현재 브라우저에만 남긴다.
+let recognizer, idleTimer, pendingOCR=Promise.resolve();
+function recognize(bytes,language,signal) {
+  signal.throwIfAborted();
+  clearTimeout(idleTimer);
+  recognizer ||= new Worker(new URL('./engine/ocr/recognize.js?v=089-2',import.meta.url));
+  return new Promise(resolve=>{
+    const timer=setTimeout(stop,45000);
+    function stop(){finish('',true);}
+    function finish(value,discard) {
+      clearTimeout(timer);signal.removeEventListener('abort',stop);
+      if(discard) {recognizer.terminate();recognizer=null;}
+      else idleTimer=setTimeout(()=>{recognizer?.terminate();recognizer=null;},60000);
+      resolve(value);
+    }
+    recognizer.onerror=stop;
+    recognizer.onmessage=({data})=>finish(data.text,false);
+    signal.addEventListener('abort',stop,{once:true});
+    recognizer.postMessage({image:bytes,language},[bytes.buffer]);
+  });
+}
+
+async function picture(request,task) {
+  const {site,url,ref}=request;
+  const meta={site,url:ref,form:null,status:422};
+  let body=new Uint8Array();
+  const {signal}=task;
+  try{
+    const source=catalog.sites.find(s=>s.id===site&&s.readable);
+    if(!source || task.item.action!=='chapter' || site!==task.item.domain)throw Error();
+    task.notify?.('본문 이미지 문자 인식 중');
+    let bytes;
+    if(url.startsWith('data:')) {
+      if(!/^data:image\/(?:png|jpeg|webp);base64,/i.test(url) || url.length>1460000) throw Error();
+      bytes=Uint8Array.from(atob(url.slice(url.indexOf(',')+1)),c=>c.charCodeAt(0));
+    } else {
+      const target=new URL(url);
+      if(target.protocol!=='https:' || !source.hosts.includes(target.hostname))throw Error();
+      const result=await fetchDocument({site,url,media:'text-image'},task);
+      if(result.meta.status!==200)throw Error();
+      bytes=result.body;
+    }
+    if(!bytes.length||bytes.length>1048576)throw Error();
+    const code=({'영어권':'eng','일어권':'jpn','베트남권':'vie'})[source.region] ||
+      (site.endsWith('.tw') || ['sto9.com','sto55.com','sto66.com','czbooks.net','tw.hjwzw.com'].includes(site)?'chi_tra':'chi_sim');
+    const result=await (pendingOCR=pendingOCR.catch(()=>{}).then(()=>recognize(bytes,code,signal)));
+    if(result) {body=new TextEncoder().encode(result);meta.status=200;}
+  } catch {signal.throwIfAborted();}
+  return {meta,body};
+}
+
 // 원문 문자열을 화면에 직접 삽입하지 않고 작업자 안에서만 판독한다.
 async function receive({data}) {
   const {id,request,result,error,kind} = data;
@@ -163,7 +216,7 @@ async function receive({data}) {
   if (error) return task.finish(null,Object.assign(Error(error),{kind}));
   if (!request) return task.finish(result);
   const previous = pending.get(request.site) || Promise.resolve();
-  const next = previous.catch(()=>{}).then(()=>documentReply(request,task));
+  const next = previous.catch(()=>{}).then(()=>request.media==='text-image' ? picture(request,task) : documentReply(request,task));
   pending.set(request.site,next);
   try {
     const {meta,body} = await next;
@@ -178,7 +231,7 @@ async function receive({data}) {
 function run(item,signal,notify) {
   signal.throwIfAborted();
   if (!engine) {
-    engine = new Worker(new URL('./engine/runner.js?v=088-p7',import.meta.url));
+    engine = new Worker(new URL('./engine/runner.js?v=089-2',import.meta.url));
     engine.onmessage = receive;
     engine.onerror = () => {
       for (const task of tasks.values()) task.finish(null,Error('검색 엔진 파일을 확인하세요.'));
@@ -208,7 +261,7 @@ function run(item,signal,notify) {
 export async function read(item, signal, notify) {
   const first = await readItem(item,signal,notify);
   if (item.action !== 'chapter' || item.domain !== 'estar.jp') return first;
-  const parts = [], seen = new Set();
+  const parts = [], seen = new Set(), notes = new Set();
   let part = first;
   let current = Number(new URL(item.chapter.url).searchParams.get('page'));
   let length = 0;
@@ -216,6 +269,7 @@ export async function read(item, signal, notify) {
     signal.throwIfAborted();
     if (part.title !== item.chapter.title || (part.text && seen.has(part.text)))
       throw Error('회차 제목이 다르거나 같은 페이지가 반복됩니다.');
+    for(const note of part.notes || [])notes.add(note);
     if (part.text) {
       length += part.text.length;
       if (length > 4000000) throw Error('한 회차가 너무 깁니다. 원문 사이트에서 확인하세요.');
@@ -229,7 +283,7 @@ export async function read(item, signal, notify) {
     part = await readItem({...item,page:current},signal,notify);
   }
   if (!parts.length) throw Error('이 회차의 전체 본문을 확인하지 못했습니다.');
-  return {title:first.title,text:parts.join('\n\n')};
+  return {title:first.title,text:parts.join('\n\n'),notes:[...notes]};
 }
 
 async function readItem(item, signal, notify) {
