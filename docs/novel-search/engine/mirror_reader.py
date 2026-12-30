@@ -92,7 +92,62 @@ def _home(domain, stamp, path='/'):
     return items
 
 
+def _vietnamese_titles(domain, query):
+    # 검색 화면은 번역명만 보여 준다. 다른 작품의 번역명과 섞이지 않도록 원제와 대조한다.
+    route = ROUTES[domain]
+    chinese = bool(re.search(r'[\u3400-\u9fff]', query))
+    def candidates(term):
+        request = origin(domain) + route.search.replace('{query}', quote(term, safe=''))
+        page, final = _fetch(domain, request)
+        if final != request:
+            raise ValueError('베트남 원제 검색 주소가 변경되었습니다.')
+        for anchor in matching(page.root.nodes(), 'a.booksearch'):
+            url = urljoin(final, anchor.attrs.get('href') or '')
+            if _key(domain, url):
+                title = next(matching(anchor.nodes(), 'b.searchbooktitle'), None)
+                if title:
+                    yield url, ss.normalized(plain_text(title))
+    terms = [query]
+    if chinese:
+        terms = list(dict.fromkeys([ss._localized_title(query), ss._localized_title(query, True), query]))
+    urls = {}
+    for term in terms:
+        urls.update(candidates(term))
+    found = []
+    failed = False
+    # 제목이 짧을 때 과도한 요청을 피한다. 동일 작품의 다른 등록본은 각각의 주소로 구분한다.
+    for url, translated in list(urls.items())[:6]:
+        if not translated or len(translated)>300:
+            continue
+        title = translated
+        if chinese:
+            try:
+                book = _document(domain, url)
+                node = locate(book,'span#oriname')
+                title = ss.normalized(plain_text(node)) if node else ''
+                if not title:
+                    failed = True
+                    continue
+            except ss.SourceBlocked:
+                if found:
+                    break
+                raise
+            except (OSError, ValueError, ss.HTTPException):
+                failed = True
+                continue
+        if len(title)<=300 and ss.matches(title, query):
+            source = urlsplit(url).path.split('/')[2]
+            found.append(ss.Work(title, url, domain, '원제 검색', author=source))
+    if failed and not found:
+        raise ValueError('원제 대조에 실패했습니다. 베트남 원제 검색에서 직접 확인하세요.')
+    status = 'found' if found else 'empty'
+    return dict(works=[asdict(work) for work in found],state=dict(
+        outcome=status,direct_outcome=status,scope='site',direct='작품 페이지 연결 · 최대 6개 원제 확인'))
+
+
 def search(domain, query):
+    if domain == 'sangtacviet.vip':
+        return _vietnamese_titles(domain,query)
     r=ROUTES[domain]
 
     def find(term):

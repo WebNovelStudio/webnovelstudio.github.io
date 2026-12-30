@@ -86,6 +86,9 @@ ROUTES.update({
         '/modules/article/search.php','searchkey',(('action','login'),('searchtype','articlename'))),
     'zwkan.cc': Route(r'/([a-z]+/[a-z0-9_-]+)/',r'/([a-z]+/[a-z0-9_-]+)/',
         r'/([a-z]+/[a-z0-9_-]+)/\d+\.html','div.book_list','div#htmlContent'),
+    # 원제 검색과 공개 작품 주소만 검증했다. 목차·본문 요청은 하지 않는다.
+    'sangtacviet.vip': Route(r'/truyen/([a-z0-9_-]{1,32}/[0-9]{1,3}/[0-9]{1,20})/',
+        '', '', '', '', '/io/searchtp/searchBooks?find=&findinname={query}&tag=', prefix=''),
     # 다음 본문 링크가 비어 있는 모바일 사이트는 작품 페이지에 있는 TXT 메뉴를 안내한다.
     'm.hwtxt.com': Route(r'/(\d+_\d+)/',r'/(\d+_\d+)/','','','',prefix=''),
 })

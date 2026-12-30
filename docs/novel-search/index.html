@@ -15,9 +15,9 @@
   <link rel="apple-touch-icon" href="../assets/brand/wns-192.png">
   <link rel="stylesheet" href="../site-redesign.css">
   <link rel="stylesheet" href="../site-webtools088.css">
-  <link rel="stylesheet" href="search.css?v=089-3">
+  <link rel="stylesheet" href="search.css?v=089-4">
   <script type="module" src="../site-nav-webtools088.js"></script>
-  <script type="module" src="search.js?v=089-3"></script>
+  <script type="module" src="search.js?v=089-4"></script>
 </head>
 <body class="web-tools-page search-page">
   <a class="skip" href="#main">본문으로 이동</a>
@@ -54,7 +54,15 @@
       <section id="search-view" role="tabpanel" aria-labelledby="search-tab">
         <form id="search-form" autocomplete="off">
           <div class="query-controls">
-            <label class="scope-label"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3C6 10 8 17 12 21c4-4 6-11 0-18Z"/></svg><span class="sr-only">검색 범위</span><select id="scope"><option value="">전체 출처</option></select></label>
+            <label class="scope-label"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3C6 10 8 17 12 21c4-4 6-11 0-18Z"/></svg><span class="sr-only">검색 범위</span><select id="scope">
+              <option value="auto" selected>자동 · 검색어 기준</option>
+              <option value="">전체 출처</option>
+              <option value="lang-zh">중어권</option>
+              <option value="lang-vi">베트남권</option>
+              <option value="lang-en">영어권</option>
+              <option value="lang-ja">일본어권</option>
+              <option value="custom" hidden>필터에 맞는 출처</option>
+            </select></label>
             <div class="query-field">
               <svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><label for="search-query" class="sr-only">작품 제목 또는 원문 주소</label>
               <input type="search" id="search-query" maxlength="2048" placeholder="제목 일부 또는 작품 주소를 입력하세요" aria-describedby="query-hint" spellcheck="false">
@@ -64,8 +72,9 @@
             <button class="button quiet" id="sources-open" aria-haspopup="dialog" type="button"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg>출처 설정</button>
           </div>
           <div class="query-meta">
-            <p class="query-hint" id="query-hint">중국어 제목은 간체·번체를 함께 찾습니다. 검색어와 주소는 검색 서버와 해당 출처에 전송됩니다.</p>
+            <p class="query-hint" id="query-hint">자동은 한자 제목을 중어권에서 간체·번체로 찾습니다. 검색어와 주소는 검색 서버와 해당 출처에 전송됩니다.</p>
             <p id="query-status" class="status" role="status"></p>
+            <span id="search-time" aria-hidden="true" hidden></span>
             <button type="button" id="receipts-open" class="flat" aria-haspopup="dialog" hidden><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5v5h5M4 10a8.5 8.5 0 1 1 2 8m6-11v5l3 2"/></svg>검색 내역</button>
           </div>
           <progress id="search-progress" aria-label="출처 확인 진행률" hidden></progress>
@@ -80,6 +89,9 @@
           <section id="results-pane" class="pane" aria-labelledby="result-title">
             <div class="pane-head">
               <h2 id="result-title"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4v16M9 4v16M13 5l4-1 4 15-4 1z"/></svg>검색 결과 <span class="count" id="result-count">0</span></h2>
+              <!-- 원제 검색만 검증된 베트남 출처는 사용자가 선택할 때만 연다. -->
+              <a id="vn-lookup" class="flat" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer"
+                 title="상딱비엣(Sáng Tác Việt) sangtacviet.vip에서 원제 검색 · 새 탭" hidden>베트남 원제 검색 ↗</a>
               <button type="button" id="stop-search" class="flat" hidden>검색 중지</button>
             </div>
             <div id="results" hidden>

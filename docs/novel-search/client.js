@@ -1,4 +1,4 @@
-import {catalog} from './catalog-088.js?v=089-3';
+import {catalog} from './catalog-088.js?v=089-4';
 // 배포 시 connect.mjs가 지정한 한 곳에만 전송한다. 주소를 검색어에서 읽지 않는다.
 const local = ['localhost','127.0.0.1'].includes(location.hostname);
 const base = local ? location.origin : document.querySelector('meta[name="search-api"]').content;
@@ -39,6 +39,11 @@ function delay(ms, signal, state) {
 
 // 한 탭의 검색·저장 요청이 겹쳐도 Worker의 분당 한도에 여유를 둔다.
 const sent = [];
+// 실제로 한도에 걸려 대기 중인 경우에만 남은 시간을 알린다.
+let waiting = 0;
+export function quotaWait() {
+  return waiting && sent.length>=165 ? Math.max(0,Math.ceil((sent[0]+61000-Date.now())/1000)) : 0;
+}
 async function post(path, data, signal) {
   if (!connected) throw Error('검색 서버 연결 전입니다. 등록 출처 링크로 이동할 수 있습니다.');
   for (;;) {
@@ -54,7 +59,9 @@ async function post(path, data, signal) {
       }
       break;
     }
-    await delay(Math.max(1,sent[0]+61000-now),signal);
+    waiting++;
+    try { await delay(Math.max(1,sent[0]+61000-now),signal); }
+    finally { waiting--; }
   }
   return fetch(base + path, {method:'POST',credentials:'omit',redirect:'error',cache:'no-store',
     headers:{'Content-Type':'application/json'},body:JSON.stringify(data),
@@ -182,7 +189,7 @@ let recognizer, idleTimer, pendingOCR=Promise.resolve();
 function recognize(bytes,language,signal) {
   signal.throwIfAborted();
   clearTimeout(idleTimer);
-  recognizer ||= new Worker(new URL('./engine/ocr/recognize.js?v=089-3',import.meta.url));
+  recognizer ||= new Worker(new URL('./engine/ocr/recognize.js?v=089-4',import.meta.url));
   return new Promise(resolve=>{
     const timer=setTimeout(stop,45000);
     function stop(){finish('',true);}
@@ -248,10 +255,10 @@ async function receive({data}) {
   }
 }
 
-function run(item,signal,notify) {
-  signal.throwIfAborted();
-  if (!engine) {
-    engine = new Worker(new URL('./engine/runner.js?v=089-3',import.meta.url));
+// 워커는 최초 입력 때 한 번만 준비해 제목을 입력하는 동안 초기화 시간을 줄인다.
+export function prepareSearch() {
+  if (connected && !engine) {
+    engine = new Worker(new URL('./engine/runner.js?v=089-4',import.meta.url));
     engine.onmessage = receive;
     engine.onerror = () => {
       for (const task of tasks.values()) task.finish(null,Error('검색 엔진 파일을 확인하세요.'));
@@ -259,6 +266,11 @@ function run(item,signal,notify) {
       engine = null;
     };
   }
+}
+
+function run(item,signal,notify) {
+  signal.throwIfAborted();
+  prepareSearch();
   return new Promise((resolve,reject)=>{
     const id = ++counter;
     function finish(value, error) {

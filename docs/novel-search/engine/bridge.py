@@ -107,6 +107,21 @@ _pc_belongs = search._belongs
 search._belongs = lambda url,domain: (mirrors.local(url,domain) if domain in mirrors.ROUTES
                                       else _pc_belongs(url,domain))
 search.build_opener = lambda *handlers: Relay(handlers[-1])
+
+# 제목 검색은 Relay /document만 사용한다. Worker가 각 요청과 이동 주소에 대해
+# robots 규칙을 확인하고 차단 사유와 X-Delay를 돌려주므로 같은 규칙을 따로 요청하지 않는다.
+# 직접 열기·회차·저장은 PC 엔진의 기존 검사도 유지한다.
+_pc_authorize = search._authorize_search
+
+
+def _authorize_document(url, domain):
+    if _chapter_task.get('action') != 'search':
+        return _pc_authorize(url, domain)
+    if not search._belongs(url, domain):
+        raise search.SourceBlocked('등록 출처의 공개 검색 주소가 아닙니다.')
+
+
+search._authorize_search = _authorize_document
 search._localized_title = chinese
 search.sleep = lambda seconds: None
 # 공개 작품 목록 검증도 브라우저의 출처별 간격과 취소 처리를 사용한다.

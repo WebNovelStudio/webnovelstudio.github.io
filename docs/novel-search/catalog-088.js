@@ -1322,6 +1322,26 @@ export const catalog = {
       "txtMenu": true,
       "note": "공개 목록의 작품을 새 탭으로 엽니다. 원문 사이트에서 TXT 메뉴와 이용 조건을 확인하세요.",
       "workPattern": "^/(\\d+)\\.html$"
+    },
+    {
+      "id": "sangtacviet.vip",
+      "name": "상딱비엣",
+      "native": "Sáng Tác Việt",
+      "region": "베트남권",
+      "kind": "mirror",
+      "home": "https://sangtacviet.vip/",
+      "searchTemplate": "https://sangtacviet.vip/search/?find=&findinname={query}&tag=",
+      "hosts": [
+        "sangtacviet.vip"
+      ],
+      "route": "search",
+      "readable": false,
+      "listOnly": false,
+      "pageOnly": true,
+      "txtMenu": false,
+      "originalTitle": true,
+      "note": "중국어 원제·베트남어 제목으로 작품을 찾습니다. 새 탭에서 공개 목차와 본문 제공 여부를 확인하세요.",
+      "workPattern": "^/truyen/([a-z0-9_-]{1,32}/[0-9]{1,3}/[0-9]{1,20})/$"
     }
   ],
   "excluded": [
