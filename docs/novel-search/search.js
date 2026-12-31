@@ -1,9 +1,9 @@
 // 기존 링크 전용 목록이 브라우저에 남아 있어도 검색 경로가 포함된 목록을 읽는다.
-import {catalog} from './catalog-088.js?v=089-5';
+import {catalog} from './catalog-088.js?v=089-6';
 
-import {connected, local, read, quotaWait, prepareSearch} from './client.js?v=089-5';
-import {openBook, closeBook, showPane} from './reader.js?v=089-5';
-import {initQueue} from './downloads.js?v=089-5';
+import {connected, local, read, quotaWait, prepareSearch} from './client.js?v=089-6';
+import {openBook, closeBook, showPane, syncBookAuthor} from './reader.js?v=089-6';
+import {initQueue} from './downloads.js?v=089-6';
 
 const pageSize = 20;
 const byId = id => document.getElementById(id);
@@ -308,6 +308,7 @@ function parseAddress(raw) {
 
 function invalidateSearch() {
   activeSearch?.abort();
+  authorObserver.disconnect();
   const lookup = byId('vn-lookup');
   lookup.hidden = true;
   lookup.removeAttribute('href');
@@ -545,7 +546,7 @@ function updateScope() {
   scope.title = han ? '한자만 쓴 일본어 제목은 일본어권을 선택하세요.' : scope.selectedOptions[0]?.text || '';
   if (connected) byId('query-hint').textContent = (han
     ? '간체·번체를 함께 찾습니다. 한자만 쓴 일본어 제목은 일본어권을 선택하세요.'
-    : '자동은 검색어에 맞춰 출처를 고릅니다.') + ' 검색어와 주소는 검색 서버와 해당 출처에 전송됩니다.';
+    : '자동은 검색어에 맞춰 출처를 고릅니다.') + ' 검색어와 작품 주소, 작가 확인에 필요한 공개 필명은 검색 서버와 해당 출처에 전송됩니다.';
 }
 
 scope.addEventListener('change',()=>{
@@ -555,7 +556,82 @@ scope.addEventListener('change',()=>{
   renderList();
 });
 
+// 동명 작품을 합치지 않는다. 작가 확인과 새로 그린 행의 연결은 결과 객체 하나에만 유지한다.
+const pendingAuthors = new WeakSet();
+const authorRows = new WeakMap();
+const authorLookups = new WeakMap();
+const authorLoading = new WeakMap();
+const indexSources = new Set(['ttks.tw','uukanshu.cc']);
+const resultWorks = new WeakMap();
+function authorLabel(value) {
+  const name = typeof value==='string' ? value.trim() : '';
+  return /^(?:佚名|未知|无名氏|無名氏|不详|不詳|unknown|n\/a|[-—]+)$/i.test(name) ? '' : name;
+}
+
+function paintAuthor(work) {
+  const btn = authorRows.get(work);
+  if (!btn) return;
+  const name = authorLabel(work.author);
+  const badge = btn.querySelector('.work-author');
+  const loading = !name && authorLoading.get(work)===activeSearch?.signal && !!activeSearch;
+  badge.setAttribute('aria-busy',String(loading));
+  badge.classList.toggle('unknown',!name);
+  badge.querySelector('.sr-only').textContent = name ? '작가 ' : '';
+  badge.querySelector('bdi').textContent = name || (loading ? '작가 확인 중' : '작가 미상');
+  badge.title = name ? '작가 · '+name : loading ? '작품의 공개 작가 정보를 확인하고 있습니다.' : '출처에서 작가명을 확인할 수 없습니다.';
+  btn.title = [work.title,badge.title,btn.dataset.sourceInfo].join(' · ');
+}
+
+function applyAuthor(work, value) {
+  const name=authorLabel(value);
+  if (!name) return;
+  work.author=name;
+  paintAuthor(work);
+  syncBookAuthor(work);
+}
+
+// 검색이 끝나면 익명 목차로 이동한 출처만 별도 대조한다. 다른 결과의 필명은 복사하지 않는다.
+function verifyIndexes(found,signal) {
+  for (const work of found) {
+    if (!indexSources.has(work.domain) || !pendingAuthors.has(work) || work.author || authorLookups.get(work)===signal) continue;
+    if (found.some(w=>w!==work && w.domain===work.domain)) continue;
+    const peers = work.domain==='uukanshu.cc' ? found.filter(w=>w.domain!==work.domain && authorLabel(w.author))
+      .map(w=>[w.title,w.author]) : [];
+    if (work.domain==='uukanshu.cc' && !peers.length) continue;
+    checkAuthor(work,signal,peers);
+  }
+}
+
+function checkAuthor(work,signal,peers) {
+  authorLookups.set(work,signal);
+  authorLoading.set(work,signal);
+  paintAuthor(work);
+  read({action:'author',domain:work.domain,work,peers},signal).then(reply=>{
+    if (!signal.aborted && !work.author) applyAuthor(work,reply.author);
+  }).catch(()=>{}).finally(()=>{
+    // 이전 검색이 늦게 끝나도 새 검색의 '확인 중' 표시와 목차를 보존한다.
+    if (authorLoading.get(work)!==signal) return;
+    authorLoading.delete(work);
+    paintAuthor(work);
+  });
+}
+
+// 목록에 작가가 없는 경우에만 화면에 보인 작품의 공개 소개를 한 번 확인한다.
+// 검색과 같은 중지 신호를 전달해 다음 검색에 이전 응답이 끼어들지 않게 한다.
+const authorObserver = new IntersectionObserver(entries=>{
+  for (const entry of entries) {
+    if (!entry.isIntersecting) continue;
+    const btn=entry.target;
+    authorObserver.unobserve(btn);
+    const work=resultWorks.get(btn);
+    const signal=activeSearch?.signal;
+    if (!work || !btn.isConnected || !signal || signal.aborted || work.author || authorLookups.get(work)===signal) continue;
+    checkAuthor(work,signal);
+  }
+},{root:workList});
+
 function drawWorks() {
+  authorObserver.disconnect();
   const items = document.createDocumentFragment();
   // 작품 소개 URL이 목차 URL과 달라도 검색 중에 선택한 행은 유지한다.
   const current = byId('book-link').dataset.resultUrl;
@@ -579,7 +655,7 @@ function drawWorks() {
       btn.setAttribute('aria-pressed',String(current===work.url));
       btn.addEventListener('click',()=>{
         for (const row of workList.querySelectorAll('button')) row.setAttribute('aria-pressed',String(row===btn));
-        openBook(work,startJob);
+        openBook(work,startJob,applyAuthor);
       });
     }
     btn.dataset.work=work.url;
@@ -589,9 +665,20 @@ function drawWorks() {
                      : element('span',site.kind==='official'?'official':'mirror',site.kind==='official'?'공식':'본문');
     meta.append(badge,element('span','work-site',sourceLabel(site)));
     const help=site.originalTitle?'원제 검색 · 원문 사이트에서 확인':site.txtMenu?'원문 사이트의 TXT 메뉴 확인':'원문 사이트에서 읽기';
-    btn.title=[work.title,sourceLabel(site),link?help+' · 새 탭에서 열기':menu?'공개 본문 읽기 · 목차에서 사이트 TXT 메뉴 열기':work.via].filter(Boolean).join(' · ');
-    btn.append(element('strong','',work.title),meta);
-    const extra=[work.author, work.episodes && work.episodes+'회',link && help].filter(Boolean);
+    btn.dataset.sourceInfo=[sourceLabel(site),link?help+' · 새 탭에서 열기':menu?'공개 본문 읽기 · 목차에서 사이트 TXT 메뉴 열기':work.via].filter(Boolean).join(' · ');
+    const heading=element('span','work-heading');
+    const title=element('strong','work-title',work.title);
+    title.dir='auto';
+    const author=byId('author-badge').content.firstElementChild.cloneNode(true);
+    heading.append(title,author);
+    btn.append(heading,meta);
+    authorRows.set(work,btn);
+    paintAuthor(work);
+    if (!work.author && pendingAuthors.has(work) && !indexSources.has(work.domain)) {
+      resultWorks.set(btn,work);
+      authorObserver.observe(btn);
+    }
+    const extra=[site.originalTitle && work.via?.split(' · ')[1],work.episodes && work.episodes+'회',link && help].filter(Boolean);
     if (extra.length) btn.append(element('span','work-extra',extra.join(' · ')));
     items.append(btn);
   }
@@ -790,7 +877,11 @@ async function searchWorks(value,selected) {
         }
         receipt(site,[found.length ? found.length+'건' : '',explain(state,kind)].filter(Boolean).join(' · '),kind);
         if (found.length) {
-          for (const entry of found) ranks.set(entry.url, update.ranks?.[entry.url] ?? 3);
+          const missing = new Set(update.missingAuthors);
+          for (const entry of found) {
+            ranks.set(entry.url, update.ranks?.[entry.url] ?? 3);
+            if ((site.readable || (site.pageOnly && site.txtMenu)) && missing.has(entry.url)) pendingAuthors.add(entry);
+          }
           works.push(...found);
           works.sort((a,b)=>Number(siteById.get(a.domain).kind==='mirror')-
             Number(siteById.get(b.domain).kind==='mirror') ||
@@ -818,6 +909,7 @@ async function searchWorks(value,selected) {
   await Promise.all(Array.from({length:Math.min(14,total)},()=>run(queue)));
   if (!signal.aborted) {
     finishTimer();
+    verifyIndexes(works,signal);
     if(total)showStatus(summary()+' · '+((performance.now()-started)/1000).toFixed(1)+'초');
     stopSearch.hidden=progress.hidden=true;
     lookup.hidden=!showLookup;

@@ -75,7 +75,21 @@
 #see-book {color:var(--accent-text)}
 .scroller {overflow:auto;min-height:0;flex:1;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--strong-line) transparent}
 #work-list :is(button,a) {display:grid;text-decoration:none;box-sizing:border-box;position:relative;gap:6px;text-align:left;width:100%;border:0;background:transparent;color:var(--text);border-bottom:1px solid var(--line);padding:15px 18px;font-size:15px;line-height:1.45;overflow-wrap:anywhere}
-#work-list strong {font-weight:630}
+/* 제목과 필명은 각각 줄바꿈한다. 긴 제목도 작가 배지의 영역까지 넘어가지 않는다. */
+#work-list :is(button,a) {grid-template-columns:minmax(0,1fr)}
+.work-heading {display:flex;align-items:flex-start;justify-content:space-between;gap:12px;min-width:0}
+#work-list .work-title {flex:1;min-width:0;text-align:left;overflow-wrap:anywhere;font-weight:630}
+.work-author {flex:none;display:inline-flex;align-items:flex-start;gap:5px;box-sizing:border-box;
+  max-width:43%;padding:2px 7px;border-radius:6px;text-align:right;font-size:12px;font-weight:650;line-height:1.5;
+  color:var(--accent-text);border:1px solid color-mix(in srgb,currentColor 24%,transparent);
+  background:color-mix(in srgb,var(--accent-soft) 65%,var(--surface))}
+.work-author bdi {min-width:0;overflow-wrap:anywhere}
+.work-author svg {flex:none;margin-top:2px}
+.work-menu .work-author {color:var(--menu-ink);background:var(--menu-chip)}
+.work-external .work-author {color:var(--link-fg);background:var(--link-bg)}
+.work-heading .work-author.unknown {font-weight:500;background:var(--soft);color:var(--muted);border-color:var(--line)}
+.work-author.unknown svg,.work-author.unknown .sr-only {display:none}
+@media(max-width:475px) {.work-heading {gap:8px}}
 /* 작품 페이지 연결은 색상과 문구로 구분한다. 긴 도메인은 모바일에서 줄바꿈한다. */
 .work-site {min-width:0;overflow-wrap:anywhere}
 .work-extra {font-size:12px;line-height:1.45;color:var(--muted)}

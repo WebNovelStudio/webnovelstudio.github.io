@@ -5,6 +5,7 @@ from functools import lru_cache
 from time import monotonic
 from urllib.parse import urljoin, urlsplit, urlencode, quote
 
+import bylines
 import chapter_sources as cs
 import search_sources as ss
 from chapter_integrity import validate_episode
@@ -87,6 +88,17 @@ def _titles(domain, page, address):
 def _home(domain, stamp, path='/'):
     page, address=_fetch(domain,origin(domain)+path)
     items=_titles(domain,page,address)
+    # 공개 목록만 볼 수 있는 출처는 목록 캐시에도 작품 주소별 필명을 함께 보관한다.
+    if domain in ('aoyedown.com','m.hwtxt.com'):
+        authors={}
+        for a in matching(page.root.nodes(),'a'):
+            href=a.attrs.get('href') or ''
+            if not href or not plain_text(a):
+                continue
+            url=urljoin(address,href)
+            if _key(domain,url) and (name:=bylines._row_name(a,domain)):
+                authors[url]=name
+        items=tuple(replace(w,author=authors.get(w.url,'')) for w in items)
     if not items:
         raise ValueError('공개 작품 목록이 비어 있습니다.')
     return items
@@ -106,7 +118,9 @@ def _vietnamese_titles(domain, query):
             if _key(domain, url):
                 title = next(matching(anchor.nodes(), 'b.searchbooktitle'), None)
                 if title:
-                    yield url, ss.normalized(plain_text(title))
+                    # 플랫폼 경로(qidian 등)는 필명이 아니다. 같은 카드에서 작가를 따로 확인한다.
+                    writer=next(matching(anchor.nodes(),'span.searchbookauthor'),None)
+                    yield url, (ss.normalized(plain_text(title)),ss.normalized(plain_text(writer)))
     terms = [query]
     if chinese:
         terms = list(dict.fromkeys([ss._localized_title(query), ss._localized_title(query, True), query]))
@@ -116,7 +130,7 @@ def _vietnamese_titles(domain, query):
     found = []
     failed = False
     # 제목이 짧을 때 과도한 요청을 피한다. 동일 작품의 다른 등록본은 각각의 주소로 구분한다.
-    for url, translated in list(urls.items())[:6]:
+    for url, (translated, writer) in list(urls.items())[:6]:
         if not translated or len(translated)>300:
             continue
         title = translated
@@ -137,7 +151,7 @@ def _vietnamese_titles(domain, query):
                 continue
         if len(title)<=300 and ss.matches(title, query):
             source = urlsplit(url).path.split('/')[2]
-            found.append(ss.Work(title, url, domain, '원제 검색', author=source))
+            found.append(ss.Work(title, url, domain, '원제 검색 · '+source, author=writer[:160]))
     if failed and not found:
         raise ValueError('원제 대조에 실패했습니다. 베트남 원제 검색에서 직접 확인하세요.')
     status = 'found' if found else 'empty'

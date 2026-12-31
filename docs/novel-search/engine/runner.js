@@ -3,13 +3,14 @@ async function init() {
   importScripts('pyodide.js', 'opencc.js');
   self.simplified = OpenCC.Converter({from:'tw',to:'cn'});
   self.traditional = OpenCC.Converter({from:'cn',to:'tw'});
-  const [py, archive, bridge, sources, estar, routes, mirrors, recovery] = await Promise.all([
+  const [py, archive, bridge, sources, estar, routes, mirrors, recovery, bylines] = await Promise.all([
     loadPyodide({indexURL:new URL('./', self.location.href).href}),
-    fetch('mod-088.zip'), fetch('bridge.py?v=089-5'),
-    fetch('web_sources.py?v=089-5'), fetch('estar.py?v=089-5'),
-    fetch('mirror_routes.py?v=089-5'), fetch('mirror_reader.py?v=089-5'), fetch('text_recovery.py?v=089-5')
+    fetch('mod-088.zip'), fetch('bridge.py?v=089-6'),
+    fetch('web_sources.py?v=089-6'), fetch('estar.py?v=089-6'),
+    fetch('mirror_routes.py?v=089-6'), fetch('mirror_reader.py?v=089-6'), fetch('text_recovery.py?v=089-6'),
+    fetch('bylines.py?v=089-6')
   ]);
-  if (![archive, bridge, sources, estar, routes, mirrors, recovery].every(r=>r.ok)) throw Error('검색 엔진 파일을 읽을 수 없습니다.');
+  if (![archive, bridge, sources, estar, routes, mirrors, recovery, bylines].every(r=>r.ok)) throw Error('검색 엔진 파일을 읽을 수 없습니다.');
   py.unpackArchive(new Uint8Array(await archive.arrayBuffer()), 'zip');
   // PC 모듈 원본에 웹 전용 출처 처리만 덧붙인다.
   py.FS.writeFile('estar.py',await estar.text());
@@ -18,6 +19,7 @@ async function init() {
   py.FS.writeFile('mirror_routes.py',await routes.text());
   py.FS.writeFile('mirror_reader.py',await mirrors.text());
   py.FS.writeFile('text_recovery.py',await recovery.text());
+  py.FS.writeFile('bylines.py',await bylines.text());
   py.runPython(await bridge.text());
   return {step:py.globals.get('step'),release:py.globals.get('release')};
 }

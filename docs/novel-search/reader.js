@@ -1,6 +1,6 @@
-import {read, translate} from './client.js?v=089-5';
-import {enqueue} from './downloads.js?v=089-5';
-import {catalog} from './catalog-088.js?v=089-5';
+import {read, translate} from './client.js?v=089-6';
+import {enqueue} from './downloads.js?v=089-6';
+import {catalog} from './catalog-088.js?v=089-6';
 
 const el = id => document.getElementById(id);
 let current;
@@ -71,9 +71,16 @@ function resetPreview() {
   el('episode-link').hidden = el('episode-translate').hidden = true;
 }
 
-export async function openBook(work, onSave) {
+// 목록의 작가 확인이 목차보다 늦게 끝나도 선택 중인 동일 작품만 갱신한다.
+export function syncBookAuthor(work) {
+  if (current?.selection!==work || !work.author) return;
+  current.work.author=work.author;
+  el('book-byline').textContent=[work.domain,work.author,work.episodes && work.episodes+'회'].filter(Boolean).join(' · ');
+}
+
+export async function openBook(work, onSave, onAuthor) {
   closeBook();
-  const book = current = {controller:new AbortController(),work,onSave,rows:[],checked:new Set(),
+  const book = current = {controller:new AbortController(),selection:work,work,onSave,rows:[],checked:new Set(),
     seen:new Set(),links:new Set(),cursors:new Set(),complete:false};
   const {signal} = book.controller;
   showArticle(false);
@@ -97,7 +104,9 @@ export async function openBook(work, onSave) {
     const reply = await read({action:'open',domain:work.domain,work},signal);
     if (signal.aborted) return;
     const {info} = reply;
-    book.work = {...reply.work,url:info.canonical_url || reply.work.url,title:info.title || reply.work.title};
+    // 상세 화면에서 처음 확인한 필명은 클릭한 검색 결과에만 반영한다.
+    onAuthor?.(work,info.author || reply.work.author);
+    book.work = {...reply.work,author:work.author || reply.work.author,url:info.canonical_url || reply.work.url,title:info.title || reply.work.title};
     book.summary = info.description || reply.work.summary || '';
     book.total = info.total;
     book.lastPath = info.last_path;
@@ -109,7 +118,7 @@ export async function openBook(work, onSave) {
       el('toc-book-page').hidden=false;
     }
     el('book-title').textContent = book.work.title;
-    el('book-byline').textContent = [work.domain,info.author || reply.work.author,work.episodes && work.episodes+'회'].filter(Boolean).join(' · ');
+    el('book-byline').textContent = [work.domain,work.author || info.author || reply.work.author,work.episodes && work.episodes+'회'].filter(Boolean).join(' · ');
     el('synopsis').textContent = book.summary;
     const translateButton = el('book-translate');
     translateButton.textContent = '제목·소개 번역';
@@ -138,7 +147,7 @@ export async function openBook(work, onSave) {
     if (el('panes').dataset.pane==='toc') showPane('detail');
     el('book-status').textContent=e.message;
     el('retry-book').hidden=false;
-    el('retry-book').onclick=()=>openBook(work,onSave);
+    el('retry-book').onclick=()=>openBook(work,onSave,onAuthor);
   }
 }
 

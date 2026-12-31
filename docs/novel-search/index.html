@@ -15,9 +15,9 @@
   <link rel="apple-touch-icon" href="../assets/brand/wns-192.png">
   <link rel="stylesheet" href="../site-redesign.css">
   <link rel="stylesheet" href="../site-webtools088.css">
-  <link rel="stylesheet" href="search.css?v=089-5">
+  <link rel="stylesheet" href="search.css?v=089-6">
   <script type="module" src="../site-nav-webtools088.js"></script>
-  <script type="module" src="search.js?v=089-5"></script>
+  <script type="module" src="search.js?v=089-6"></script>
 </head>
 <body class="web-tools-page search-page">
   <a class="skip" href="#main">본문으로 이동</a>
@@ -72,7 +72,7 @@
             <button class="button quiet" id="sources-open" aria-haspopup="dialog" type="button"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg>출처 설정</button>
           </div>
           <div class="query-meta">
-            <p class="query-hint" id="query-hint">자동은 한자 제목을 중어권에서 간체·번체로 찾습니다. 검색어와 주소는 검색 서버와 해당 출처에 전송됩니다.</p>
+            <p class="query-hint" id="query-hint">자동은 한자 제목을 중어권에서 간체·번체로 찾습니다. 검색어와 작품 주소, 작가 확인에 필요한 공개 필명은 검색 서버와 해당 출처에 전송됩니다.</p>
             <p id="query-status" class="status" role="status"></p>
             <span id="search-time" aria-hidden="true" hidden></span>
             <button type="button" id="receipts-open" class="flat" aria-haspopup="dialog" hidden><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5v5h5M4 10a8.5 8.5 0 1 1 2 8m6-11v5l3 2"/></svg>검색 내역</button>
@@ -94,6 +94,8 @@
                  title="상딱비엣(Sáng Tác Việt) sangtacviet.vip에서 원제 검색 · 새 탭" hidden>베트남 원제 검색 ↗</a>
               <button type="button" id="stop-search" class="flat" hidden>검색 중지</button>
             </div>
+            <!-- 작가 표시는 본문·사이트 링크의 기존 버튼 안에서만 사용한다. -->
+            <template id="author-badge"><span class="work-author"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2"/></svg><span class="sr-only">작가 </span><bdi></bdi></span></template>
             <div id="results" hidden>
               <div id="work-list" class="scroller"></div>
               <button id="next-results" type="button" class="flat" hidden>결과 더 보기</button>

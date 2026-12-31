@@ -6,6 +6,7 @@ import chapter_access
 import estar
 import web_sources
 import mirror_reader as mirrors
+import bylines
 import json
 from dataclasses import asdict, replace
 from email.message import Message
@@ -40,6 +41,8 @@ class Relay:
             key = (address, form)
             if key not in _current:
                 params=dict(site=self.redirect.domain, url=address, form=form)
+                if _chapter_task.get('action')=='author' and self.redirect.domain in bylines.LINK_ONLY:
+                    params['media']='author'
                 saved=_chapter_task.get('savedCanvas')
                 if saved and _source=='ttks.tw' and address==_chapter_task['chapter']['url']:
                     params['renderSlots']=[i for i,line in enumerate(saved['rows']) if line is None]
@@ -115,12 +118,26 @@ _pc_authorize = search._authorize_search
 
 
 def _authorize_document(url, domain):
-    if _chapter_task.get('action') != 'search':
+    if _chapter_task.get('action') not in ('search','author'):
         return _pc_authorize(url, domain)
     if not search._belongs(url, domain):
         raise search.SourceBlocked('등록 출처의 공개 검색 주소가 아닙니다.')
 
 
+# 같은 주소에 간체와 번체 검색 폼을 보낼 수 있다. 응답별로 보존하고 한 번의 판독이 끝나면 버린다.
+_documents = []
+_pc_read = search._read
+
+
+def _remember_search(url, domain, *args, **kwargs):
+    raw,address=_pc_read(url,domain,*args,**kwargs)
+    if (_chapter_task.get('action')=='search' and domain==_chapter_task['domain']
+            and '<' in raw[:512] and not address.endswith('/robots.txt')):
+        _documents.append((address,raw))
+    return raw,address
+
+
+search._read = _remember_search
 search._authorize_search = _authorize_document
 search._localized_title = chinese
 search.sleep = lambda seconds: None
@@ -152,6 +169,8 @@ class BrowserWorkers:
 
 def _dispatch(item):
     action, domain = item['action'], item['domain']
+    if action=='author':
+        return dict(author=bylines.lookup(domain,item['work'],item.get('peers',())))
     if domain in mirrors.ROUTES:
         return mirrors.dispatch(item)
     row = search.SOURCE_ROWS[domain]
@@ -342,6 +361,11 @@ def dispatch(item):
     try:
         result = _dispatch(item)
         if item['action']=='search':
+            # 부가 정보 판독에 실패해도 이미 찾은 작품은 그대로 반환한다.
+            try:
+                result['missingAuthors']=bylines.fill(item['domain'],result['works'],_documents)
+            except (ValueError,TypeError,IndexError,LookupError,RecursionError):
+                result['missingAuthors']=[]
             result['ranks'] = {w['url']: web_sources.title_rank(w['title'],item['query'])
                                for w in result['works']}
         if _source:
@@ -356,6 +380,7 @@ def dispatch(item):
                 result['canvasProof']=item['pendingCanvas']
         return result
     finally:
+        _documents.clear()
         _source = ''
         _chapter_task = {}
 

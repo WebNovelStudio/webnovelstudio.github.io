@@ -1,4 +1,4 @@
-import {catalog} from './catalog-088.js?v=089-5';
+import {catalog} from './catalog-088.js?v=089-6';
 // 배포 시 connect.mjs가 지정한 한 곳에만 전송한다. 주소를 검색어에서 읽지 않는다.
 export const local = ['localhost','127.0.0.1'].includes(location.hostname);
 const base = local ? location.origin : document.querySelector('meta[name="search-api"]').content;
@@ -130,7 +130,7 @@ async function fetchDocument(request, task) {
   const meta = {...request};
   // 공개 목록은 일시적인 연결 장애만 한 차례 재시도한다. 거부·속도 제한과 폼 전송은 반복하지 않는다.
   const chapter = task.item.action === 'chapter' && !robots;
-  const retries = chapter ? [5,6,8] : request.form ? [] : [3];
+  const retries = chapter ? [5,6,8] : request.form || task.item.action==='author' ? [] : [3];
   for (let attempt = 0;;attempt++) {
     signal.throwIfAborted();
     // 요청 간격은 동일 출처의 미리보기와 저장 작업 전체가 공유한다.
@@ -189,7 +189,7 @@ let recognizer, idleTimer, pendingOCR=Promise.resolve();
 function recognize(bytes,language,signal) {
   signal.throwIfAborted();
   clearTimeout(idleTimer);
-  recognizer ||= new Worker(new URL('./engine/ocr/recognize.js?v=089-5',import.meta.url));
+  recognizer ||= new Worker(new URL('./engine/ocr/recognize.js?v=089-6',import.meta.url));
   return new Promise(resolve=>{
     const timer=setTimeout(stop,45000);
     function stop(){finish('',true);}
@@ -258,7 +258,7 @@ async function receive({data}) {
 // 워커는 최초 입력 때 한 번만 준비해 제목을 입력하는 동안 초기화 시간을 줄인다.
 export function prepareSearch() {
   if (connected && !engine) {
-    engine = new Worker(new URL('./engine/runner.js?v=089-5',import.meta.url));
+    engine = new Worker(new URL('./engine/runner.js?v=089-6',import.meta.url));
     engine.onmessage = receive;
     engine.onerror = () => {
       for (const task of tasks.values()) task.finish(null,Error('검색 엔진 파일을 확인하세요.'));
