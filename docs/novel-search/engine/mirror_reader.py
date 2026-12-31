@@ -526,7 +526,42 @@ def _body(page,domain,has_next):
     return text.strip()
 
 
-def _mobile_parts(page,base,n,text):
+def _latest_mobile(page):
+    labels={plain_text(a) for a in matching(page.root.nodes(),'a')}
+    return '想看更多，请求更新' in labels and not labels.intersection(('下一章','下一页'))
+
+
+def _mobile_ending(page,text,confirm):
+    if not _latest_mobile(page):
+        return text
+    # 최신 회차 아래에만 추가되는 작가의 다른 책 광고다. 소개의 시작·끝, 실제 다른 작품 링크를 모두 확인한다.
+    before,_,tail=text.rpartition('\n')
+    titles=list(matching(locate(page,'div#nr1').nodes(),'a'))
+    mark=re.search(r'(?m)^[^\n]{1,55}向你推荐[他她]的其他作品[：:]\s*$',before)
+    if (mark and before[:mark.start()].strip() and before.rstrip().endswith('希望你也喜欢')
+            and any(re.fullmatch(r'https://m[.]hwtxt[.]com/\d+_\d+/',a.attrs.get('href','')) for a in titles)):
+        return before[:mark.start()].rstrip()
+    # 공유 안내 문구는 매번 바뀐다. 확인한 문구면 추가 요청이 필요 없다.
+    if not before.strip() or not 5<=len(tail)<=64:
+        return text
+    if re.fullmatch(
+            r'(?:你的朋友正在书荒，快去帮帮他吧|你身边有不少朋友还没看到本章呢，快去给他们剧透吧|'
+            r'恭喜你可以去书友们那里给他们剧透了，他们一定会“羡慕嫉妒恨”的|'
+            r'你怎么这么“好看”，你的颜值已经爆表，快去书友群里炫耀吧|'
+            r'听说和异性朋友讨论本书情节的，很容易发展成恋人哦)[！!。]?',tail.strip()):
+        return before.rstrip()
+    # 마지막 한 줄만 달라지고 제목과 앞의 본문 전체가 같을 때만 제외한다. 불확실하면 원문을 보존한다.
+    if confirm and len(before.strip())>=80:
+        other=confirm()
+        if (other and _latest_mobile(other) and locate(other,'div#nr1')
+                and plain_text(locate(page,'h1'))==plain_text(locate(other,'h1'))):
+            prefix,_,tip=chapter_text(locate(other,'div#nr1')).rpartition('\n')
+            if prefix==before and 5<=len(tip)<=64 and tip!=tail:
+                return before.rstrip()
+    return text
+
+
+def _mobile_parts(page,base,n,text,confirm=None):
     # 원문에 적힌 정적 다음 쪽 주소만 읽는다. 임의 스크립트는 실행하지 않으며 회차 변경은 거절한다.
     parts=[]
     more=False
@@ -547,17 +582,7 @@ def _mobile_parts(page,base,n,text):
                 next(iter(notes)) in (expected,expected.replace('https://','http://',1))):
             raise ValueError('분할 회차의 다음 쪽과 본문 표시가 일치하지 않습니다.')
         return '\n'.join(parts).strip(),{expected}
-    # 최신 회차 끝의 임의 공유 권유문만 제거한다. 본문 속 같은 단어와 작가 후기는 유지한다.
-    text='\n'.join(parts).strip()
-    if not any(plain_text(a)=='下一章' for a in matching(page.root.nodes(),'a')):
-        before,_,tail=text.rpartition('\n')
-        if before.strip() and re.fullmatch(
-                r'(?:你的朋友正在书荒，快去帮帮他吧|你身边有不少朋友还没看到本章呢，快去给他们剧透吧|'
-                r'恭喜你可以去书友们那里给他们剧透了，他们一定会“羡慕嫉妒恨”的|'
-                r'你怎么这么“好看”，你的颜值已经爆表，快去书友群里炫耀吧|'
-                r'听说和异性朋友讨论本书情节的，很容易发展成恋人哦)[！!。]?',tail.strip()):
-            text=before.rstrip()
-    return text,set()
+    return _mobile_ending(page,'\n'.join(parts).strip(),confirm),set()
 
 
 def _chapter_body(parts,domain):
@@ -572,7 +597,7 @@ def _chapter_body(parts,domain):
     return ''.join(result)
 
 
-def read_chapter(work,chapter,key):
+def read_chapter(work,chapter,key,confirm=None):
     d=work.domain
     base=chapter.url
     match=re.fullmatch(ROUTES[d].episode,urlsplit(base).path)
@@ -611,7 +636,7 @@ def read_chapter(work,chapter,key):
             raise ValueError('목차와 본문의 회차 제목이 다릅니다.')
         text=_body(page,d,bool(targets))
         if d=='m.hwtxt.com':
-            text,targets=_mobile_parts(page,base,n,text)
+            text,targets=_mobile_parts(page,base,n,text,confirm)
         if d=='xbiquge345.com':
             # 한 HTML에 여러 쪽이 합쳐져 있다. 같은 회차 제목과 전체 쪽 순서를 확인하고 안내만 걷어낸다.
             marker=r'(?:（本章未完，请点击下一页继续阅读）)?([^\n]{1,160}?)\(第(\d+)/(\d+)页\)'
@@ -650,7 +675,7 @@ def read_chapter(work,chapter,key):
     raise ValueError('회차 페이지 수를 확인하세요.')
 
 
-def dispatch(item):
+def dispatch(item,confirm=None):
     d=item['domain']
     action=item['action']
     if action=='search':
@@ -664,5 +689,5 @@ def dispatch(item):
     if action=='more':
         return _next(work,key,item['cursor'],item['offset'],item.get('previous'))
     if action=='chapter':
-        return read_chapter(work,cs.Chapter(**item['chapter']),key)
+        return read_chapter(work,cs.Chapter(**item['chapter']),key,confirm)
     raise ValueError('지원하지 않는 읽기 방식입니다.')

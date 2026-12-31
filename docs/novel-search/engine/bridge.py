@@ -172,7 +172,7 @@ def _dispatch(item):
     if action=='author':
         return dict(author=bylines.lookup(domain,item['work'],item.get('peers',())))
     if domain in mirrors.ROUTES:
-        return mirrors.dispatch(item)
+        return mirrors.dispatch(item,confirm=_mobile_confirmation)
     row = search.SOURCE_ROWS[domain]
     if action == 'search':
         update = web_sources.find(domain, item['query'])
@@ -275,6 +275,23 @@ def _canvas_proof(page,article):
     rows=_canvas_rows(article)
     texts=[None if n.tag=='canvas' and n.has_class('sec-last') else mirrors.plain_text(n) for n in rows]
     return dict(title=mirrors.plain_text(mirrors.locate(page,'h1')),rows=texts)
+
+
+def _mobile_confirmation():
+    # 같은 공개 회차 마지막 쪽만 한 번 더 확인한다. 요청 간격·취소 및 접근 제한은 기존 경로를 따른다.
+    if _source!='m.hwtxt.com' or not re.fullmatch(
+            r'https://m[.]hwtxt[.]com/\d+_\d+/\d+[.]html(?:\?page=\d+)?',_document_url):
+        return None
+    key=('ending',_document_url)
+    if key not in _current:
+        raise FetchNeeded(dict(site=_source,url=_document_url,form=None,verifyEnding=True))
+    meta,raw=_current[key]
+    if meta.get('status')!=200 or meta.get('next') or not raw:
+        return None
+    try:
+        return mirrors.Page(raw.decode('utf-8-sig'))
+    except (ValueError,UnicodeError,RecursionError):
+        return None
 
 
 def _check_canvas(page,article):
@@ -391,6 +408,8 @@ def step(key, item, meta, body):
         if meta:
             data = json.loads(meta)
             ref=('canvas',data['url']) if data.get('verifyCanvas') else (data['url'], data.get('form'))
+            if data.get('verifyEnding'):
+                ref=('ending',data['url'])
             _current[ref] = data, bytes(body.to_py())
         result = dispatch(json.loads(item))
         return json.dumps({'result':result}, ensure_ascii=False)
