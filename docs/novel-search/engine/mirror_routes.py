@@ -86,6 +86,16 @@ ROUTES.update({
         '/modules/article/search.php','searchkey',(('action','login'),('searchtype','articlename'))),
     'zwkan.cc': Route(r'/([a-z]+/[a-z0-9_-]+)/',r'/([a-z]+/[a-z0-9_-]+)/',
         r'/([a-z]+/[a-z0-9_-]+)/\d+\.html','div.book_list','div#htmlContent'),
+    # 베트남어판은 제목 슬러그로 같은 작품인지 확인한다. 두 TruyenYY의 주소 형식이 다르다.
+    'truyenfull.live': Route(r'/([a-z0-9-]+)/',r'/([a-z0-9-]+)/',r'/([a-z0-9-]+)/chuong-[a-z0-9-]+/',
+        'div#list-chapter','div#chapter-c','/tim-kiem/?tukhoa={query}',pages='trang',prefix=''),
+    'truyenyy.online': Route(r'/truyen/([a-z0-9-]+)',r'/truyen/([a-z0-9-]+)/muc-luc',
+        r'/truyen/([a-z0-9-]+)/chuong-[0-9][a-z0-9-]*','main#noi-dung','div.reader-text',
+        '/tim-kiem?q={query}',pages='muc-luc',prefix=''),
+    'truyenyy.mobi': Route(r'/tieu-thuyet/([a-z0-9-]+)/',r'/tieu-thuyet/([a-z0-9-]+)/',
+        r'/([a-z0-9-]+)/[0-9]+/','div#list-chapter','div#chapter-c','/?s={query}',pages='trang-query',prefix=''),
+    # DocLN의 비로그인 문서에서는 회차의 본문을 확인할 수 없어 검색 결과만 연결한다.
+    'docln.sbs': Route(r'/truyen/([0-9]+-[a-z0-9-]+)','','','','','/tim-kiem?keywords={query}',prefix=''),
     # 원제 검색과 공개 작품 주소만 검증했다. 목차·본문 요청은 하지 않는다.
     'sangtacviet.vip': Route(r'/truyen/([a-z0-9_-]{1,32}/[0-9]{1,3}/[0-9]{1,20})/',
         '', '', '', '', '/io/searchtp/searchBooks?find=&findinname={query}&tag=', prefix=''),

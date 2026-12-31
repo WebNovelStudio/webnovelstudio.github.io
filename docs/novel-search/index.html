@@ -15,9 +15,9 @@
   <link rel="apple-touch-icon" href="../assets/brand/wns-192.png">
   <link rel="stylesheet" href="../site-redesign.css">
   <link rel="stylesheet" href="../site-webtools088.css">
-  <link rel="stylesheet" href="search.css?v=089-4">
+  <link rel="stylesheet" href="search.css?v=089-5">
   <script type="module" src="../site-nav-webtools088.js"></script>
-  <script type="module" src="search.js?v=089-4"></script>
+  <script type="module" src="search.js?v=089-5"></script>
 </head>
 <body class="web-tools-page search-page">
   <a class="skip" href="#main">본문으로 이동</a>
@@ -173,6 +173,12 @@
           <div class="dialog-heading"><h2 id="receipt-title">출처별 검색 내역</h2><button class="flat" type="button" data-close aria-label="닫기"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
           <div id="receipt-filters" role="group" aria-label="결과 상태"></div>
           <p class="muted" id="receipt-note"></p>
+          <!-- 자동 검색과 별개이며, 사용자가 링크를 누르기 전에는 검색어를 보내지 않는다. -->
+          <details id="other-sources" hidden>
+            <summary>외부 사이트에서 직접 찾기</summary>
+            <p class="muted">선택한 사이트의 공개 페이지를 Google에서 검색합니다. 링크를 누르면 제목이 Google로 전송됩니다. 이곳에서는 본문과 TXT를 가져오지 않습니다.</p>
+            <div></div>
+          </details>
           <ul id="receipt-list"></ul>
         </dialog>
         <dialog id="registry" aria-labelledby="registry-title">

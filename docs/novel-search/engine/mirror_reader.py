@@ -145,7 +145,42 @@ def _vietnamese_titles(domain, query):
         outcome=status,direct_outcome=status,scope='site',direct='작품 페이지 연결 · 최대 6개 원제 확인'))
 
 
+# 표지·회차·추천 메뉴의 링크와 작품을 구분한다. 빈 결과에 다른 언어권의 보조 검색은 보내지 않는다.
+_VI_TITLES={'truyenfull.live':'h3.truyen-title', 'truyenyy.mobi':'h3.truyen-title',
+            'truyenyy.online':'h3', 'docln.sbs':'div.series-title'}
+
+
+def _vi_search(domain,query):
+    route=ROUTES[domain]
+    address=origin(domain)+route.search.replace('{query}',quote(query,safe=''))
+    page,final=_fetch(domain,address)
+    if _key(domain,final):
+        title=plain_text(locate(page,'span.series-name')) if domain=='docln.sbs' else _name(page,domain)
+        links=[(final,ss.normalized(title))]
+    elif urlsplit(final).path==urlsplit(address).path:
+        links=(link for box in matching(page.root.nodes(),_VI_TITLES[domain]) for link in _links(box,final))
+    else:
+        raise ValueError('검색이 다른 페이지로 이동했습니다.')
+    works={}
+    for url,title in links:
+        if (_key(domain,url) and re.fullmatch(route.book,urlsplit(url).path) and
+                0<len(title)<=300 and ss.matches(title,query)):
+            works[url]=ss.Work(title,url,domain,'사이트 공개 검색')
+    # Mobi의 검색은 본문까지 대조해 관련 없는 작품을 앞에 내보내는 경우가 있다.
+    if not works and domain=='truyenyy.mobi':
+        home,base=_fetch(domain,origin(domain)+'/')
+        for item in _titles(domain,home,base):
+            if ss.matches(item.title,query):
+                works[item.url]=replace(item,via='공개 작품 목록')
+    rows=sorted(works.values(),key=lambda w:title_rank(w.title,query))
+    status='found' if rows else 'empty'
+    return dict(works=[asdict(w) for w in rows[:60]],state=dict(
+        outcome=status,direct_outcome=status,scope='site',direct='사이트 공개 검색'))
+
+
 def search(domain, query):
+    if domain in _VI_TITLES:
+        return _vi_search(domain,query)
     if domain == 'sangtacviet.vip':
         return _vietnamese_titles(domain,query)
     r=ROUTES[domain]
@@ -215,6 +250,16 @@ def _catalog(work, page, address, key):
         links=(pair for node in nodes if node.tag=='dd' for pair in _links(node,address))
     else:
         links=_links(root,address)
+    if domain=='truyenyy.online':
+        # 목차 한 줄 안의 날짜와 별도 '최신화' 바로가기는 회차 제목에 포함하지 않는다.
+        def chapter_links():
+            for anchor in matching(root.nodes(),'a'):
+                url=urljoin(address,anchor.attrs.get('href') or '').split('#',1)[0]
+                if re.fullmatch(route.episode,urlsplit(url).path):
+                    label=next(matching(anchor.nodes(),'span.truncate'),None)
+                    if label is not None:
+                        yield url,ss.normalized(plain_text(label))
+        links=chapter_links()
     if domain=='sto55.com':
         # 첫 20개와 맨 끝 20개 사이의 빈 부분을 사이트의 전체 목차 링크로 보완한다.
         more=locate(page,'a#loadmore')
@@ -245,6 +290,14 @@ def _page_no(work,address,key):
         if address==origin(work.domain)+'/chapter/'+key+'.html':
             return 1
         pattern=re.escape(origin(work.domain)+'/chapter/'+key+'/')+r'([1-9]\d{0,3})\.html'
+    elif route.pages=='trang':
+        pattern=re.escape(work.url)+r'trang-([1-9]\d{0,3})/'
+    elif route.pages=='trang-query':
+        pattern=re.escape(work.url)+r'\?trang=([1-9]\d{0,3})'
+    elif route.pages=='muc-luc':
+        if address==work.url+'/muc-luc':
+            return 1
+        pattern=re.escape(work.url)+r'/muc-luc\?p=([1-9]\d{0,3})'
     elif route.pages=='index':
         pattern=re.escape(work.url)+r'index_([1-9]\d{0,3})\.html'
     elif route.pages=='sort':
@@ -324,6 +377,10 @@ def _body(page,domain,has_next):
     box=locate(page,ROUTES[domain].body)
     if not box:
         raise ValueError('공개 회차 본문이 없습니다.')
+    # 이 사이트의 숨김 클래스는 외부 스타일시트에 있다. 글 안의 숨겨진 안내문만 제외한다.
+    if domain=='truyenyy.online':
+        for node in matching(box.nodes(),'span.hidden'):
+            node.attrs['hidden']=''
     require_document_order(page,box)
     for node in list(box.nodes()):
         node.children=[part for part in node.children if isinstance(part,str) or not
@@ -335,6 +392,17 @@ def _body(page,domain,has_next):
             node.children=[re.sub(r'(?<=[，。！？：；、”’…])\r?\n[ \t]*(?=[一-龥“‘])','',part)
                            if isinstance(part,str) else part for part in node.children]
     text=chapter_text(box)
+    if domain=='truyenfull.live':
+        # 회차마다 위치와 문구가 다른 독립된 안내 행만 뺀다. 대사·본문의 사이트 이름은 유지한다.
+        promo=(r'(?:Đọc tiếp các chương mới nhất tại|Theo dõi bản đầy đủ, cập nhật nhanh nhất tại|'
+               r'Truyện được đăng tải tại|Ủng hộ tác giả bằng cách đọc truyện tại|'
+               r'Nguồn truyện:|Đọc thêm nhiều Truyện Full tại:) (?:TruyenFull(?:\.live)?|Truyện Full)[.!]?')
+        text='\n'.join(line for line in text.splitlines() if not re.fullmatch(promo,line.strip(),re.I))
+        text=re.sub(r'\n{3,}', '\n\n',text)
+    if domain in _VI_TITLES and re.search(
+            r'(?:vui lòng |bạn (?:phải|cần) )?đăng nhập (?:để|mới) (?:xem|đọc)|'
+            r'(?:mua|mở khóa) chương (?:này|để)|truyện đăng tại TruyenYY, vui lòng',text,re.I):
+        raise ValueError('공개된 회차 본문을 온전히 확인하지 못했습니다.')
     if domain in ('biquge678.com','xbiquge345.com'):
         text=re.sub(r'^一秒记住【笔趣阁小说网】(?:www\.)?(?:biquge678|xbiquge345)\.com，更新快，无弹窗！','',text)
     if domain=='sto55.com':
@@ -392,6 +460,9 @@ def read_chapter(work,chapter,key):
     for n in range(1,25):
         page=_document(d,url)
         selector={'95kxs.net':'div.atitle','wkzw.org':'h1.title'}.get(d,'h1')
+        # 두 사이트는 h1에 작품명을, 본문 바로 위 링크에 회차명을 표시한다.
+        if d in ('truyenfull.live','truyenyy.mobi'):
+            selector='a.chapter-title'
         heading=ss.normalized(plain_text(locate(page,selector)))
         if d=='qbtr.cc':
             number=urlsplit(base).path.rsplit('/',1)[-1].split('.')[0]

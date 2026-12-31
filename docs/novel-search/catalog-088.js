@@ -1342,6 +1342,82 @@ export const catalog = {
       "originalTitle": true,
       "note": "중국어 원제·베트남어 제목으로 작품을 찾습니다. 새 탭에서 공개 목차와 본문 제공 여부를 확인하세요.",
       "workPattern": "^/truyen/([a-z0-9_-]{1,32}/[0-9]{1,3}/[0-9]{1,20})/$"
+    },
+    {
+      "id": "truyenfull.live",
+      "name": "쭈옌풀",
+      "native": "TruyenFull",
+      "region": "베트남권",
+      "kind": "mirror",
+      "home": "https://truyenfull.live/",
+      "searchTemplate": "https://truyenfull.live/tim-kiem/?tukhoa={query}",
+      "hosts": [
+        "truyenfull.live"
+      ],
+      "route": "search",
+      "readable": true,
+      "listOnly": false,
+      "pageOnly": false,
+      "txtMenu": false,
+      "note": "베트남어 제목으로 공개 회차를 찾습니다. 작품에 따라 일부 회차는 제공되지 않을 수 있습니다.",
+      "workPattern": "^/([a-z0-9-]+)/$"
+    },
+    {
+      "id": "truyenyy.online",
+      "name": "쭈옌YY",
+      "native": "TruyenYY",
+      "region": "베트남권",
+      "kind": "mirror",
+      "home": "https://truyenyy.online/",
+      "searchTemplate": "https://truyenyy.online/tim-kiem?q={query}",
+      "hosts": [
+        "truyenyy.online"
+      ],
+      "route": "search",
+      "readable": true,
+      "listOnly": false,
+      "pageOnly": false,
+      "txtMenu": false,
+      "note": "베트남어 제목으로 공개 회차를 찾습니다. 작품에 따라 일부 회차는 제공되지 않을 수 있습니다.",
+      "workPattern": "^/truyen/([a-z0-9-]+)$"
+    },
+    {
+      "id": "truyenyy.mobi",
+      "name": "쭈옌YY 모바일",
+      "native": "TruyenYY Mobi",
+      "region": "베트남권",
+      "kind": "mirror",
+      "home": "https://truyenyy.mobi/",
+      "searchTemplate": "https://truyenyy.mobi/?s={query}",
+      "hosts": [
+        "truyenyy.mobi"
+      ],
+      "route": "search",
+      "readable": true,
+      "listOnly": false,
+      "pageOnly": false,
+      "txtMenu": false,
+      "note": "베트남어 제목으로 공개 회차를 찾습니다. 작품에 따라 일부 회차는 제공되지 않을 수 있습니다.",
+      "workPattern": "^/tieu-thuyet/([a-z0-9-]+)/$"
+    },
+    {
+      "id": "docln.sbs",
+      "name": "하코",
+      "native": "DocLN · Hako",
+      "region": "베트남권",
+      "kind": "mirror",
+      "home": "https://docln.sbs/",
+      "searchTemplate": "https://docln.sbs/tim-kiem?keywords={query}",
+      "hosts": [
+        "docln.sbs"
+      ],
+      "route": "search",
+      "readable": false,
+      "listOnly": false,
+      "pageOnly": true,
+      "txtMenu": false,
+      "note": "베트남어 제목으로 찾고 작품 페이지를 새 탭에서 엽니다. 웹 도구에서 본문 읽기와 TXT 저장은 지원하지 않습니다.",
+      "workPattern": "^/truyen/([0-9]+-[a-z0-9-]+)$"
     }
   ],
   "excluded": [

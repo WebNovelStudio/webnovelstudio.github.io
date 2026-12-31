@@ -224,6 +224,13 @@
 #receipt-filters button {border:1px solid var(--line)}
 #receipt-filters [aria-pressed=true] {color:var(--accent-text);background:var(--accent-soft);border-color:var(--accent-text)}
 #receipt-note {margin:14px 0;word-break:keep-all}
+/* 수동 검색은 실제로 응답을 받은 출처와 분리하고 모바일에서는 링크를 줄바꿈한다. */
+#other-sources {margin:0 0 12px;font-size:13px}
+#other-sources summary {cursor:pointer;color:var(--accent-text)}
+#other-sources p {margin:6px 0}
+#other-sources div {display:flex;gap:6px;flex-wrap:wrap}
+#other-sources a {padding:5px 8px;border:1px solid var(--line);border-radius:6px;color:var(--accent-text);overflow-wrap:anywhere}
+#other-sources a:hover {background:var(--accent-soft)}
 #receipt-list {margin:0;padding:0;overflow:auto;max-height:49dvh;overscroll-behavior:contain;scrollbar-width:thin;list-style:none}
 #receipt-list li {display:grid;grid-template-columns:minmax(0,1fr) 112px minmax(0,1.6fr);align-items:center;gap:10px;padding:12px 5px;border-top:1px solid var(--line);font-size:13px;overflow-wrap:anywhere}
 #receipt-list a {font-weight:600}

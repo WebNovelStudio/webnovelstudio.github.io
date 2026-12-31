@@ -1,9 +1,9 @@
 // 기존 링크 전용 목록이 브라우저에 남아 있어도 검색 경로가 포함된 목록을 읽는다.
-import {catalog} from './catalog-088.js?v=089-4';
+import {catalog} from './catalog-088.js?v=089-5';
 
-import {connected, read, quotaWait, prepareSearch} from './client.js?v=089-4';
-import {openBook, closeBook, showPane} from './reader.js?v=089-4';
-import {initQueue} from './downloads.js?v=089-4';
+import {connected, local, read, quotaWait, prepareSearch} from './client.js?v=089-5';
+import {openBook, closeBook, showPane} from './reader.js?v=089-5';
+import {initQueue} from './downloads.js?v=089-5';
 
 const pageSize = 20;
 const byId = id => document.getElementById(id);
@@ -38,7 +38,10 @@ function detectRegion(title) {
 
 const collator = new Intl.Collator('ko');
 
-const sites = catalog.sites.slice().sort((left, right) => {
+// DocLN은 운영 중계기에서 사람 확인을 요구한다. 웹에서는 제목 링크만, 로컬에서는 공개 검색을 쓴다.
+const sites = catalog.sites.map(site => site.id==='docln.sbs' && !local ? {
+  ...site,route:'manual',note:'사람 확인이 필요한 사이트입니다. 검색 내역에서 사이트 이름을 눌러 제목을 직접 검색하세요.'
+} : site).sort((left, right) => {
   const kindOrder = Number(left.kind !== 'official') - Number(right.kind !== 'official');
   const language = regionOrder(left.region) - regionOrder(right.region);
   return kindOrder || language || collator.compare(left.name, right.name) || collator.compare(left.id, right.id);
@@ -217,10 +220,10 @@ function renderDetail() {
     byId('source-link-hint').textContent = '사이트에서 직접 작품 제목을 검색할 수 있습니다.';
   }
   cap('cap-link', site.searchTemplate ? '연결 지원' : '사이트 열기', Boolean(site.searchTemplate));
-  cap('cap-search', site.listOnly ? '공개 목록 안에서 검색' : '사이트 제목 검색', site.route === 'search');
+  cap('cap-search', site.route==='manual' ? '제목 검색 링크' : site.listOnly ? '공개 목록 안에서 검색' : '사이트 제목 검색', site.route === 'search');
   cap('cap-preview', readable(site) ? '공개 회차' : '작품 정보', readable(site));
   cap('cap-download', readable(site) ? (site.txtMenu ? '공개 회차 · 원문 TXT 메뉴' : '공개 회차') : '원문 사이트 이용', readable(site));
-  byId('source-availability').textContent = (site.note ? site.note + '. ' : '') +
+  byId('source-availability').textContent = (site.note ? site.note.trim().replace(/[.]?$/,'. ') : '') +
     (connected ? '사이트의 자동 조회 제한과 사람 확인 여부에 따라 달라질 수 있습니다.' : '검색 서버 연결 전 · 원문 링크만 이용할 수 있습니다.');
 }
 
@@ -233,7 +236,8 @@ function createSourceRow(site) {
   select.append(element('strong', '', site.name), element('span', 'row-domain', site.id));
   const labels = element('span', 'row-labels');
   labels.append(element('span', '', kindLabel(site)), element('span', '', regionLabel(site.region)));
-  if(site.pageOnly) labels.append(element('span','link-tag','작품 페이지 ↗'));
+  if(site.route==='manual') labels.append(element('span','link-tag','직접 검색 ↗'));
+  else if(site.pageOnly) labels.append(element('span','link-tag','작품 페이지 ↗'));
   else if(site.txtMenu) labels.append(element('span','menu-tag','TXT 메뉴'));
   if(site.listOnly) labels.append(element('span','','공개 목록'));
   select.append(labels);
@@ -311,6 +315,10 @@ function invalidateSearch() {
   results.hidden = true;
   workList.replaceChildren();
   byId('receipt-list').replaceChildren();
+  const other=byId('other-sources');
+  other.open=false;
+  other.hidden=true;
+  other.querySelector('div').replaceChildren();
   byId('receipts-open').hidden=byId('search-progress').hidden=stopSearch.hidden=true;
   byId('result-count').textContent='0';
   byId('result-empty').hidden=false;
@@ -377,7 +385,7 @@ for (const s of sites) {
     group.label = kindLabel(s) + ' · ' + regionLabel(s.region);
     scope.append(group);
   }
-  const option=new Option(s.name+(s.pageOnly?' · 작품 페이지 ↗':s.listOnly?' · 공개 목록':''), s.id);
+  const option=new Option(s.name+(s.route==='manual'?' · 직접 검색 ↗':s.pageOnly?' · 작품 페이지 ↗':s.listOnly?' · 공개 목록':''), s.id);
   option.title=sourceLabel(s);
   group.append(option);
 }
@@ -580,7 +588,7 @@ function drawWorks() {
                      : menu ? element('span','menu-tag','본문 + TXT 메뉴')
                      : element('span',site.kind==='official'?'official':'mirror',site.kind==='official'?'공식':'본문');
     meta.append(badge,element('span','work-site',sourceLabel(site)));
-    const help=site.originalTitle?'원제 검색 · 원문 사이트에서 확인':'원문 사이트의 TXT 메뉴 확인';
+    const help=site.originalTitle?'원제 검색 · 원문 사이트에서 확인':site.txtMenu?'원문 사이트의 TXT 메뉴 확인':'원문 사이트에서 읽기';
     btn.title=[work.title,sourceLabel(site),link?help+' · 새 탭에서 열기':menu?'공개 본문 읽기 · 목차에서 사이트 TXT 메뉴 열기':work.via].filter(Boolean).join(' · ');
     btn.append(element('strong','',work.title),meta);
     const extra=[work.author, work.episodes && work.episodes+'회',link && help].filter(Boolean);
@@ -664,11 +672,32 @@ function receipt(site, text, kind='manual') {
   filters();
 }
 
+// 원문을 자동 조회하지 않는 출처는 명시적으로 선택한 경우에만 공개 검색 색인을 새 탭에서 연다.
+// 출처 수, 발견 건수, Worker 허용 목록에는 포함하지 않는다.
+function manualLookups(title,region) {
+  const mode=scope.value;
+  const chinese=mode==='' || mode==='lang-zh' || (mode==='auto' && region==='중어권');
+  const vietnamese=mode==='' || mode==='lang-vi' || (mode==='auto' && region==='베트남권');
+  const sources=[];
+  if (chinese) sources.push(['소설543','小說543','novel543.com']);
+  if (vietnamese) sources.push(['위키CV','WikiCV','wikicv.org'],['엑스쭈옌','XTruyen','xtruyen.vn']);
+  const other=byId('other-sources');
+  other.hidden=!sources.length;
+  other.querySelector('div').replaceChildren(...sources.map(([name,native,id])=>{
+    const url=new URL('https://www.google.com/search');
+    url.searchParams.set('q','site:'+id+' '+title);
+    const a=element('a');
+    setLink(a,{label:sourceLabel({name,native,id}),url:url.href});
+    return a;
+  }));
+}
+
 async function searchWorks(value,selected) {
   // 원제 검색을 지원해도 중국어 본문이 검증되지 않은 사이트는 자동으로 조회하지 않는다.
   // 새 탭 링크는 등록된 언어권을 바꾸지 않고 직접 검색할 때만 사용한다.
   const lookup = byId('vn-lookup');
   const region = detectRegion(value);
+  manualLookups(value,region);
   const showLookup = (region==='중어권' && ['auto','','lang-zh','lang-vi'].includes(scope.value))
     || (region==='베트남권' && ['auto','','lang-vi'].includes(scope.value));
   if (showLookup) {
@@ -695,6 +724,14 @@ async function searchWorks(value,selected) {
   byId('receipts-open').hidden=false;
   byId('result-message').textContent=queue.length ? '작품을 찾고 있습니다' : '제목 검색을 지원하지 않습니다';
   byId('result-hint').textContent=queue.length ? '확인된 작품부터 표시됩니다.' : '검색 내역에서 출처를 열어 보세요.';
+  // 링크는 발견 작품에 포함하지 않는다. 한 출처만 선택했으면 내역을 열지 않고 바로 쓸 수 있게 한다.
+  if (!queue.length && selected.length===1 && selected[0].route==='manual') {
+    const site=selected[0];
+    const direct=element('a','button primary');
+    setLink(direct,{url:searchAddress(site,value),label:site.name+'에서 제목 검색'});
+    byId('result-message').textContent=sourceLabel(site);
+    byId('result-hint').replaceChildren(direct);
+  }
   stopSearch.hidden = !queue.length;
   const progress = byId('search-progress');
   const total = queue.length;
@@ -709,11 +746,12 @@ async function searchWorks(value,selected) {
     if(counts.limited)parts.push('목록에 없음 '+counts.limited+'곳');
     if(counts.index)parts.push('보조 검색 미확인 '+counts.index+'곳');
     if(counts.blocked)parts.push('접근 제한 '+counts.blocked+'곳');
+    if(counts.manual)parts.push('직접 검색 '+counts.manual+'곳');
     if(counts.error)parts.push('조회 오류 '+counts.error+'곳');
     if(reused)parts.push('최근 결과 '+reused+'곳');
     return parts.join(' · ');
   }
-  showStatus(total ? '검색 엔진을 준비하고 '+total+'곳에 작품을 조회합니다.' : '제목 자동 검색 대상이 없습니다. 출처별 검색 내역을 확인하세요.');
+  showStatus(total ? '검색 엔진을 준비하고 '+total+'곳에 작품을 조회합니다.' : '사이트에서 직접 검색하세요. 웹 도구의 본문 읽기와 TXT 저장은 지원되지 않습니다.');
   // 매초 바뀌는 시간은 읽기 도구의 상태 안내와 분리하고, 취소·재검색 시 기존 타이머를 제거한다.
   const timer = byId('search-time');
   const started = performance.now();
