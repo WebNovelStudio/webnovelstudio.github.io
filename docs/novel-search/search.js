@@ -1,9 +1,9 @@
 // 기존 링크 전용 목록이 브라우저에 남아 있어도 검색 경로가 포함된 목록을 읽는다.
-import {catalog} from './catalog-088.js?v=089-8';
+import {catalog} from './catalog-088.js?v=089-9';
 
-import {connected, local, read, quotaWait, prepareSearch} from './client.js?v=089-8';
-import {openBook, closeBook, showPane, syncBookAuthor} from './reader.js?v=089-8';
-import {initQueue} from './downloads.js?v=089-8';
+import {connected, local, read, quotaWait, prepareSearch} from './client.js?v=089-9';
+import {openBook, closeBook, showPane, syncBookAuthor} from './reader.js?v=089-9';
+import {initQueue} from './downloads.js?v=089-9';
 
 const pageSize = 20;
 const byId = id => document.getElementById(id);
