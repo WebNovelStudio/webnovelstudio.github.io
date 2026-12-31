@@ -1,5 +1,5 @@
-import {catalog} from './catalog-088.js?v=089-6';
-import {read, setIntervalFor} from './client.js?v=089-6';
+import {catalog} from './catalog-088.js?v=089-7';
+import {read, setIntervalFor, clearPreviews} from './client.js?v=089-7';
 
 const el = id=>document.getElementById(id);
 const jobs = new Map();
@@ -187,7 +187,9 @@ function display(job) {
   card.progress.max=job.rows.length;
   card.progress.value=job.next;
   const count=job.next-job.skipped.length;
-  card.state.textContent=(job.notice || job.status)+' · '+count+' / '+job.rows.length+'회 저장 · 건너뜀 '+job.skipped.length;
+  // 이전 브라우저 저장 형식은 유지하면서 파일에 빈 회차가 있으면 부분 완료로 알린다.
+  const label=job.status==='완료' && job.skipped.length ? '부분 완료' : job.status;
+  card.state.textContent=(job.notice || label)+' · '+count+' / '+job.rows.length+'회 저장 · 건너뜀 '+job.skipped.length;
   card.changes.hidden=!job.notes?.length;
   card.notes.textContent=(job.notes || []).map(c=>c.number+'번 · '+c.message).join('\n');
   if (job.notes?.length) {
@@ -263,6 +265,7 @@ async function resetQueue() {
     const removed=await transaction(['jobs','chapters'],'readwrite',(meta,text)=>{
       const ids=meta.getAllKeys();meta.clear();text.clear();return ids;
     });
+    clearPreviews();
     forget([...jobs.keys()]);
     updates?.postMessage({deleted:removed});
     el('queue-error').textContent='';
@@ -309,7 +312,8 @@ async function part(job,index,signal,repair) {
       signal.throwIfAborted();
       if(navigator.onLine===false) continue;
       // 출처 전체가 닫혔을 때는 같은 거절을 모든 회차에 반복하지 않는다.
-      if(e.kind==='engine'||/사람 확인|자동 조회 규칙|자동 조회를 제한|HTTP (?:401|429|451)|등록된 출처와 올바른 입력값/.test(e.message))throw e;
+      if(['engine','denied','limited'].includes(e.kind) ||
+         /사람 확인|자동 조회 규칙|자동 조회를 제한|HTTP (?:Error )?(?:401|403|429|451)|등록된 출처와 올바른 입력값/.test(e.message)) throw e;
       failed={number:chapter.number,title:chapter.title,reason:e.message,index};
       break;
     }
@@ -377,7 +381,7 @@ async function workQueue(job,controller) {
         catch (error) {
           signal.throwIfAborted();
           if (error.name==='QuotaExceededError' || error.kind==='engine') throw error;
-          if (/자동 조회|HTTP (?:401|403|429|451)|사람 확인/.test(error.message)) break;
+          if (['denied','limited'].includes(error.kind) || /자동 조회|HTTP (?:Error )?(?:401|403|429|451)|사람 확인/.test(error.message)) throw error;
         }
       }
     }

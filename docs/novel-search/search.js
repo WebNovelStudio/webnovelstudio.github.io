@@ -1,9 +1,9 @@
 // 기존 링크 전용 목록이 브라우저에 남아 있어도 검색 경로가 포함된 목록을 읽는다.
-import {catalog} from './catalog-088.js?v=089-6';
+import {catalog} from './catalog-088.js?v=089-7';
 
-import {connected, local, read, quotaWait, prepareSearch} from './client.js?v=089-6';
-import {openBook, closeBook, showPane, syncBookAuthor} from './reader.js?v=089-6';
-import {initQueue} from './downloads.js?v=089-6';
+import {connected, local, read, quotaWait, prepareSearch} from './client.js?v=089-7';
+import {openBook, closeBook, showPane, syncBookAuthor} from './reader.js?v=089-7';
+import {initQueue} from './downloads.js?v=089-7';
 
 const pageSize = 20;
 const byId = id => document.getElementById(id);
@@ -38,8 +38,9 @@ function detectRegion(title) {
 
 const collator = new Intl.Collator('ko');
 
-// DocLN은 운영 중계기에서 사람 확인을 요구한다. 웹에서는 제목 링크만, 로컬에서는 공개 검색을 쓴다.
-const sites = catalog.sites.map(site => site.id==='docln.sbs' && !local ? {
+// 운영 중계기에 사람 확인을 요청하는 출처는 외부 제목 링크만 제공한다.
+// 로컬판에서는 공개 검색이 가능한 경우에만 결과와 작가를 직접 표시한다.
+const sites = catalog.sites.map(site => !local && ['docln.sbs','twkan.com'].includes(site.id) ? {
   ...site,route:'manual',note:'사람 확인이 필요한 사이트입니다. 검색 내역에서 사이트 이름을 눌러 제목을 직접 검색하세요.'
 } : site).sort((left, right) => {
   const kindOrder = Number(left.kind !== 'official') - Number(right.kind !== 'official');
@@ -157,7 +158,7 @@ function matchingSites() {
   return sites.filter(site => {
     if (kindFilter.value !== 'all' && site.kind !== kindFilter.value) return false;
     if (regionFilter.value !== 'all' && site.region !== regionFilter.value) return false;
-    if (routeFilter.value === 'search' && site.listOnly) return false;
+    if (routeFilter.value === 'search' && (site.listOnly || site.route==='manual')) return false;
     if (routeFilter.value === 'readable' && !readable(site)) return false;
     if (routeFilter.value === 'menu' && !(readable(site) && site.txtMenu)) return false;
     if (routeFilter.value === 'page' && !site.pageOnly) return false;
@@ -298,6 +299,10 @@ function parseAddress(raw) {
   try {
     const url = new URL(bareHost ? 'https://' + raw : raw);
     const site = sites.find(item => item.id === url.hostname) ?? sites.find(item => item.hosts.includes(url.hostname));
+    // 대만소설망 원문 목차를 붙여 넣으면 같은 번호의 작품과 목차를 함께 표시한다.
+    if (site?.id==='twkan.com' && /^\/book\/\d{1,12}\/index\.html$/.test(url.pathname)) {
+      url.pathname=url.pathname.replace('/index.html','.html');
+    }
     const allowed = site && permittedAddress(url.href, site);
     if (allowed) return {isAddress: true, siteId: site.id, url: allowed};
   } catch {
@@ -426,10 +431,11 @@ form.addEventListener('submit', event => {
         showStatus('해당 출처의 작품 소개 주소를 입력하세요.',true);
         return;
       }
-      works=[{title:'원문 작품 페이지 열기',domain:site.id,url,via:'작품 주소 입력'}];
+      const title=site.id==='twkan.com' ? '작품 번호 '+new URL(url).pathname.match(/([0-9]+)[.]html$/)[1] : '원문 작품 페이지 열기';
+      works=[{title,domain:site.id,url,via:'작품 주소 입력'}];
       drawWorks();
       byId('result-count').textContent='1';
-      showStatus(site.txtMenu ? '검색 결과에서 작품 페이지를 열어 TXT 메뉴를 확인하세요.' : '검색 결과에서 작품 페이지를 열어 확인하세요.');
+      showStatus(site.id==='twkan.com' ? '작품 페이지와 원문 목차를 새 탭에서 열 수 있습니다.' : site.txtMenu ? '검색 결과에서 작품 페이지를 열어 TXT 메뉴를 확인하세요.' : '검색 결과에서 작품 페이지를 열어 확인하세요.');
       return;
     }
     if (!connected) registry.showModal();
@@ -674,19 +680,32 @@ function drawWorks() {
     btn.append(heading,meta);
     authorRows.set(work,btn);
     paintAuthor(work);
+    // 주소만 받은 링크는 작가 정보가 없다는 의미가 아니므로 조회한 것처럼 표시하지 않는다.
+    if (site.id==='twkan.com' && work.via==='작품 주소 입력') {
+      author.remove();
+      btn.title=work.title+' · '+btn.dataset.sourceInfo;
+    }
     if (!work.author && pendingAuthors.has(work) && !indexSources.has(work.domain)) {
       resultWorks.set(btn,work);
       authorObserver.observe(btn);
     }
-    const extra=[site.originalTitle && work.via?.split(' · ')[1],work.episodes && work.episodes+'회',link && help].filter(Boolean);
+    const extra=[site.originalTitle && work.via?.split(' · ')[1],work.episodes && work.episodes+'회',link && site.id!=='twkan.com' && help].filter(Boolean);
     if (extra.length) btn.append(element('span','work-extra',extra.join(' · ')));
-    items.append(btn);
+    if (site.id==='twkan.com' && link) {
+      // 검증된 작품 번호로 원문 목차 링크만 만든다. 목차를 검색 서버로 요청하지 않는다.
+      const pair=element('div','work-taiwan');
+      const toc=element('a','work-external work-toc-link');
+      setLink(toc,{url:btn.href.replace(/\.html$/, '/index.html'),label:'원문 목차'});
+      toc.setAttribute('aria-label',work.title+' 원문 목차 · 새 탭에서 열기');
+      pair.append(btn,toc);
+      items.append(pair);
+    } else items.append(btn);
   }
   results.hidden=works.length===0;
   byId('result-empty').hidden=works.length>0;
   workList.replaceChildren(items);
   workList.scrollTop = start;
-  if (lastFocus) Array.from(workList.children).find(b=>b.dataset.work===lastFocus)?.focus({preventScroll:true});
+  if (lastFocus) Array.from(workList.querySelectorAll('[data-work]')).find(b=>b.dataset.work===lastFocus)?.focus({preventScroll:true});
   byId('next-results').hidden = shown >= works.length;
 }
 
@@ -818,6 +837,9 @@ async function searchWorks(value,selected) {
     setLink(direct,{url:searchAddress(site,value),label:site.name+'에서 제목 검색'});
     byId('result-message').textContent=sourceLabel(site);
     byId('result-hint').replaceChildren(direct);
+    if (site.id==='twkan.com') {
+      byId('result-hint').append(element('span','direct-guide','원문에서 사람 확인을 마친 뒤 작품 주소를 붙여 넣으면 작품과 목차를 바로 열 수 있습니다.'));
+    }
   }
   stopSearch.hidden = !queue.length;
   const progress = byId('search-progress');
@@ -891,7 +913,8 @@ async function searchWorks(value,selected) {
         }
       } catch(e) {
         if (signal.aborted) return;
-        receipt(site,e.message,'error');
+        // 인증 거절과 일시적인 조회 실패는 검색 내역에서도 구분한다.
+        receipt(site,e.message,['denied','limited'].includes(e.kind) ? 'blocked' : 'error');
         if (e.kind==='engine') {
           controller.abort();
           showStatus(e.message,true);
@@ -931,7 +954,7 @@ stopSearch.addEventListener('click',()=>{
 byId('next-results').addEventListener('click',()=>{
   shown+=pageSize;
   drawWorks();
-  workList.children[shown-pageSize]?.focus();
+  workList.querySelectorAll('[data-work]')[shown-pageSize]?.focus();
 });
 byId('close-book').addEventListener('click',()=>{
   closeBook();

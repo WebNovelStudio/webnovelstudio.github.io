@@ -1,4 +1,4 @@
-import {catalog} from './catalog-088.js?v=089-6';
+import {catalog} from './catalog-088.js?v=089-7';
 // 배포 시 connect.mjs가 지정한 한 곳에만 전송한다. 주소를 검색어에서 읽지 않는다.
 export const local = ['localhost','127.0.0.1'].includes(location.hostname);
 const base = local ? location.origin : document.querySelector('meta[name="search-api"]').content;
@@ -128,13 +128,14 @@ async function fetchDocument(request, task) {
   const state = pacing(request.site);
   const robots = new URL(request.url).pathname === '/robots.txt';
   const meta = {...request};
-  // 공개 목록은 일시적인 연결 장애만 한 차례 재시도한다. 거부·속도 제한과 폼 전송은 반복하지 않는다.
+  // 읽기 전용 요청만 복구한다. 폼 전송, 인증·사람 확인 거절, 작가 부가 조회는 반복하지 않는다.
   const chapter = task.item.action === 'chapter' && !robots;
-  const retries = chapter ? [5,6,8] : request.form || task.item.action==='author' ? [] : [3];
+  const toc = ['open','more'].includes(task.item.action);
+  const retries = request.form || task.item.action==='author' ? [] : chapter ? [5,10,20] : toc ? [3,6] : [3];
   for (let attempt = 0;;attempt++) {
     signal.throwIfAborted();
     // 요청 간격은 동일 출처의 미리보기와 저장 작업 전체가 공유한다.
-    while (!robots || attempt) {
+    while (!robots || attempt || state.until>Date.now()) {
       // 무료 화면 판독 요청이 연달아 도착해도 같은 출처에서 분당 3건을 넘기지 않는다.
       const nextCanvas = request.renderSlots && state.lastCanvas ? state.lastCanvas+23000 : 0;
       const wait = Math.max(nextCanvas,state.until,state.last+1000*Math.max(state.manual,state.minimum))-Date.now();
@@ -169,17 +170,16 @@ async function fetchDocument(request, task) {
       if (after) state.until = Math.max(state.until,Number.isFinite(+after) ? Date.now()+1000*Number(after) : Date.parse(after)||0);
       if (reply.status === 429) state.until = Math.max(state.until, Date.now()+30000);
       if (![408,429,500,502,503,504].includes(reply.status)) break;
-      const transientToc = !robots && !request.form && ['open','more'].includes(task.item.action)
-        && [502,503,504].includes(reply.status) && !/사람 확인|접근 제한/.test(meta.error);
-      const retrySearch=task.item.action==='search' && !request.form && [502,503,504].includes(reply.status);
-      if (!chapter && (reply.status === 429 || after || (meta.error.includes('출처 응답') && !transientToc && !retrySearch))) break;
+      // 429는 출처가 정한 대기 시간 이후에만 재확인한다. 서버가 계속 바쁘면 작업은 보류한다.
+      if (reply.status===429 && attempt>=1) break;
     } catch {
       signal.throwIfAborted();
       meta.status = 503;
       meta.error = '서버 연결을 확인하세요.';
     }
     if (attempt >= retries.length) break;
-    state.until = Math.max(state.until, Date.now()+1000*retries[attempt]);
+    // 장애 후 여러 사용자의 재요청이 한꺼번에 몰리지 않도록 작은 시간차를 더한다.
+    state.until = Math.max(state.until, Date.now()+1000*retries[attempt])+Math.floor(Math.random()*600);
   }
   return {meta,body:new Uint8Array()};
 }
@@ -189,7 +189,7 @@ let recognizer, idleTimer, pendingOCR=Promise.resolve();
 function recognize(bytes,language,signal) {
   signal.throwIfAborted();
   clearTimeout(idleTimer);
-  recognizer ||= new Worker(new URL('./engine/ocr/recognize.js?v=089-6',import.meta.url));
+  recognizer ||= new Worker(new URL('./engine/ocr/recognize.js?v=089-7',import.meta.url));
   return new Promise(resolve=>{
     const timer=setTimeout(stop,45000);
     function stop(){finish('',true);}
@@ -258,7 +258,7 @@ async function receive({data}) {
 // 워커는 최초 입력 때 한 번만 준비해 제목을 입력하는 동안 초기화 시간을 줄인다.
 export function prepareSearch() {
   if (connected && !engine) {
-    engine = new Worker(new URL('./engine/runner.js?v=089-6',import.meta.url));
+    engine = new Worker(new URL('./engine/runner.js?v=089-7',import.meta.url));
     engine.onmessage = receive;
     engine.onerror = () => {
       for (const task of tasks.values()) task.finish(null,Error('검색 엔진 파일을 확인하세요.'));
@@ -290,7 +290,32 @@ function run(item,signal,notify) {
 
 // 여러 페이지로 나뉜 회차는 마지막 페이지 확인 전까지 미리보기나 TXT에 내보내지 않는다.
 // 페이지별로 요청을 나눠 출처별 지연·중지·재시도와 다른 출처의 동시 저장을 유지한다.
+const previews = new Map();
+export function clearPreviews() { previews.clear(); }
+
+// 짧은 시간 안에 같은 작품·회차를 미리 본 뒤 저장하는 경우에만 재사용한다.
+// 이미지 재확인, 미완성 본문, 문자 복구 기록은 반드시 원래 재검증 절차를 거친다.
 export async function read(item, signal, notify) {
+  if (item.action!=='chapter' || item.savedCanvas) return readComplete(item,signal,notify);
+  signal.throwIfAborted();
+  const {chapter,work}=item;
+  const key=JSON.stringify([item.domain,work.url,work.title,chapter.id,chapter.url,chapter.title]);
+  const saved=previews.get(key);
+  if (item.deferCanvas && saved && saved.until>Date.now()) {
+    previews.delete(key);
+    return saved.body;
+  }
+  previews.delete(key);
+  const body=await readComplete(item,signal,notify);
+  if (!item.deferCanvas && !signal.aborted && body.text && body.text.length<=250000 &&
+      !body.notes?.length && !body.canvasProof && !/이미지 확인 필요|문자 복구 불가|�/.test(body.text)) {
+    if (previews.size>=8) previews.delete(previews.keys().next().value);
+    previews.set(key,{body,until:Date.now()+120000});
+  }
+  return body;
+}
+
+async function readComplete(item, signal, notify) {
   const first = await readItem(item,signal,notify);
   if (item.action !== 'chapter' || item.domain !== 'estar.jp') return first;
   const parts = [], seen = new Set(), notes = new Set();

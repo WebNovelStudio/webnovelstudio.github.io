@@ -99,8 +99,11 @@ ROUTES.update({
     # 원제 검색과 공개 작품 주소만 검증했다. 목차·본문 요청은 하지 않는다.
     'sangtacviet.vip': Route(r'/truyen/([a-z0-9_-]{1,32}/[0-9]{1,3}/[0-9]{1,20})/',
         '', '', '', '', '/io/searchtp/searchBooks?find=&findinname={query}&tag=', prefix=''),
-    # 다음 본문 링크가 비어 있는 모바일 사이트는 작품 페이지에 있는 TXT 메뉴를 안내한다.
-    'm.hwtxt.com': Route(r'/(\d+_\d+)/',r'/(\d+_\d+)/','','','',prefix=''),
+    # 전체 목차 자동 요청이 제한된 대만소설망은 공개 제목 검색과 외부 작품 링크만 지원한다.
+    'twkan.com': Route(r'/book/([0-9]{1,12})\.html','','','','','/search','searchkey',(('searchtype','all'),),prefix=''),
+    # 화문 TXT의 최근 회차와 전체 목록을 구별하고 같은 회차의 공개 분할 페이지를 연결한다.
+    'm.hwtxt.com': Route(r'/(\d+_\d+)/',r'/(\d+_\d+)/',r'/(\d+_\d+)/\d+\.html',
+        'ul.chapter','div#nr1',pages='mobile',prefix=''),
 })
 
 

@@ -53,6 +53,18 @@ def _key(domain, url):
 
 def _titles(domain, page, address):
     data={}
+    # 순위 페이지에는 작품마다 같은 주소의 '읽기' 링크가 붙는다. 제목과 필명을 카드 하나에서 읽는다.
+    if domain=='sto66.com' and '/ranking/' in address:
+        for box in matching(page.root.nodes(),'div.bookinfo'):
+            title=next(matching(box.nodes(),'h2.bookname'),None)
+            if not title:
+                continue
+            for url,name in _links(title,address):
+                if _key(domain,url) and 0<len(name)<=300:
+                    author=bylines._unique(plain_text(n) for n in matching(box.nodes(),'div.author')
+                                           if re.match(r'作[者家][：:]',plain_text(n)))
+                    data[url]=ss.Work(name,url,domain,'공개 순위',author=author)
+        return tuple(data.values())
     # 就爱读의 추천 카드 안에는 제목, 소개, 작가가 함께 있다.
     cards={}
     if domain in ('95kxs.net','bqgnovels.com'):
@@ -192,7 +204,37 @@ def _vi_search(domain,query):
         outcome=status,direct_outcome=status,scope='site',direct='사이트 공개 검색'))
 
 
+def _taiwan(domain,query):
+    # 제목 검색이 한 건이면 소개 화면으로 이동한다. 여러 건이면 제목 옆 첫 작가 라벨만 사용한다.
+    def find(term):
+        form=urlencode(dict(searchkey=term,searchtype='all')).encode('ascii')
+        page,address=_fetch(domain,origin(domain)+'/search',form)
+        if _key(domain,address):
+            name=_name(page,domain)
+            if name and ss.matches(name,term):
+                yield ss.Work(name[:300],address,domain,'공개 제목 검색',author=page.meta('og:novel:author'))
+            return
+        listing=locate(page,'ul#article_list_content')
+        if not listing:
+            return
+        for row in matching(listing.nodes(),'li'):
+            head=next(matching(row.nodes(),'h3'),None)
+            labels=next(matching(row.nodes(),'div.labelbox'),None)
+            if head is None:
+                continue
+            author=plain_text(next(matching(labels.nodes(),'label'),None)) if labels else ''
+            for url,title in _links(head,address):
+                if _key(domain,url) and 0<len(title)<=300 and ss.matches(title,term):
+                    yield ss.Work(title,url,domain,'공개 제목 검색',author=author[:160])
+    works=collect_titles(query,lambda term:list(find(term)),True)
+    state='found' if works else 'empty'
+    return dict(works=[asdict(w) for w in works],state=dict(outcome=state,direct_outcome=state,
+        scope='site',direct='작품과 목차는 원문에서 확인'))
+
+
 def search(domain, query):
+    if domain=='twkan.com':
+        return _taiwan(domain,query)
     if domain in _VI_TITLES:
         return _vi_search(domain,query)
     if domain == 'sangtacviet.vip':
@@ -218,6 +260,12 @@ def search(domain, query):
     if limited:
         matches=[replace(w,via='공개 작품 목록') for w in _home(domain,int(monotonic()//600))
                  if ss.matches(w.title,query)]
+    if not matches and domain=='sto66.com':
+        # 공개 첫 화면과 겹치지 않는 순위 두 쪽만 보완하고, 같은 10분 안에는 목록을 재사용한다.
+        for path in ('/ranking/hits/2.html','/ranking/words.html'):
+            matches=[w for w in _home(domain,int(monotonic()//600),path) if ss.matches(w.title,query)]
+            if matches:
+                break
     if not matches and domain=='m.hwtxt.com':
         # 검색 폼은 세션을 요구하므로 공개 순위에 표시된 작품도 대조한다.
         matches=[replace(w,via='공개 순위') for w in _home(domain,int(monotonic()//600),'/paihangbang.html')
@@ -248,7 +296,7 @@ def _catalog(work, page, address, key):
     route=ROUTES[domain]
     # 中文看의 첫 목록은 최신 회차 요약이다. 전체 목록을 고른 다음 마지막 링크도 대조한다.
     groups=list(matching(page.root.nodes(),route.listing))
-    root=(groups[-1] if domain=='zwkan.cc' else groups[0]) if groups else None
+    root=(groups[-1] if domain in ('zwkan.cc','m.hwtxt.com') else groups[0]) if groups else None
     if root is None:
         raise ValueError('공개 목차를 찾을 수 없습니다.')
     if domain in FAMILY:
@@ -304,6 +352,8 @@ def _page_no(work,address,key):
         if address==origin(work.domain)+'/chapter/'+key+'.html':
             return 1
         pattern=re.escape(origin(work.domain)+'/chapter/'+key+'/')+r'([1-9]\d{0,3})\.html'
+    elif route.pages=='mobile':
+        pattern=re.escape(work.url)+r'([1-9]\d{0,3})/'
     elif route.pages=='trang':
         pattern=re.escape(work.url)+r'trang-([1-9]\d{0,3})/'
     elif route.pages=='trang-query':
@@ -324,9 +374,15 @@ def _page_no(work,address,key):
     return int(match[1]) if match else 0
 
 
-def _rows(work,page,address,key,offset=0):
+def _rows(work,page,address,key,offset=0,previous=None):
     domain=work.domain
-    items=[cs._chapter(url,title,n) for n,(url,title) in enumerate(_catalog(work,page,address,key),offset+1)]
+    links=list(_catalog(work,page,address,key))
+    # 화문 TXT의 다음 목록에는 앞쪽 마지막 회차가 한 번 더 나온다. 주소와 제목이 모두 같을 때만 제거한다.
+    if domain=='m.hwtxt.com' and offset and links and previous and links[0][0]==previous['url']:
+        if ss.normalized(links[0][1])!=ss.normalized(previous['title']):
+            raise ValueError('앞쪽과 다음 목차의 회차명이 다릅니다.')
+        links.pop(0)
+    items=[cs._chapter(url,title,n) for n,(url,title) in enumerate(links,offset+1)]
     if not items:
         raise ValueError('작품에 맞는 공개 회차가 없습니다.')
     more=''
@@ -336,6 +392,14 @@ def _rows(work,page,address,key,offset=0):
             if title in ('下一页','下一頁','下页',str(n+1)) and _page_no(work,url,key)==n+1:
                 more=url
                 break
+    if domain=='m.hwtxt.com':
+        count=re.search(r'目录共(\d+)章',plain_text(locate(page,'h1')))
+        if count:
+            size=offset+len(items)
+            if size>int(count[1]) or not more and size!=int(count[1]):
+                raise ValueError('목차의 회차 수가 작품에 표시된 수와 다릅니다.')
+            if size==int(count[1]):
+                more=''
     last=page.meta('og:novel:latest_chapter_url')
     if last and not more and urlsplit(last).path!=urlsplit(items[-1].url).path:
         raise ValueError('목차 끝과 최신 회차가 일치하지 않습니다.')
@@ -377,13 +441,13 @@ def overview(work,key):
                 tuple(rows),more=more,total=None if more else len(rows))))
 
 
-def _next(work,key,cursor,offset):
+def _next(work,key,cursor,offset,previous=None):
     if not 2<=_page_no(work,cursor,key)<=9999 or not 1<=offset<=50000:
         raise ValueError('목차를 이어서 불러올 주소를 확인하세요.')
     page=_document(work.domain,cursor)
     if ss.title_key(_name(page,work.domain))!=ss.title_key(work.title):
         raise ValueError('다음 목록의 작품명이 다릅니다.')
-    rows,more=_rows(work,page,cursor,key,offset)
+    rows,more=_rows(work,page,cursor,key,offset,previous)
     return dict(chapters=[asdict(row) for row in rows],more=more)
 
 
@@ -462,6 +526,52 @@ def _body(page,domain,has_next):
     return text.strip()
 
 
+def _mobile_parts(page,base,n,text):
+    # 원문에 적힌 정적 다음 쪽 주소만 읽는다. 임의 스크립트는 실행하지 않으며 회차 변경은 거절한다.
+    parts=[]
+    more=False
+    for line in text.splitlines():
+        if re.fullmatch(r'《[^\n]+》[,，]牢记网址[:：]m[.]hwtxt[.]com',line.strip()):
+            continue
+        if re.fullmatch(r'本章未完，点下一页继续阅读。>*',line.strip()):
+            more=True
+            continue
+        parts.append(line)
+    notes={ref for node in matching(page.root.nodes(),'script')
+           for script in node.children if isinstance(script,str)
+           for ref in re.findall(r'(?m)^\s*//next_page_ye\s*=\s*"([^"\s]+)"\s*;',script)}
+    more_link=any(plain_text(a)=='下一页' for a in matching(page.root.nodes(),'a'))
+    expected=base+'?page='+str(n+1)
+    if more or more_link or notes:
+        if not (more and more_link and len(notes)==1 and
+                next(iter(notes)) in (expected,expected.replace('https://','http://',1))):
+            raise ValueError('분할 회차의 다음 쪽과 본문 표시가 일치하지 않습니다.')
+        return '\n'.join(parts).strip(),{expected}
+    # 최신 회차 끝의 임의 공유 권유문만 제거한다. 본문 속 같은 단어와 작가 후기는 유지한다.
+    text='\n'.join(parts).strip()
+    if not any(plain_text(a)=='下一章' for a in matching(page.root.nodes(),'a')):
+        before,_,tail=text.rpartition('\n')
+        if before.strip() and re.fullmatch(
+                r'(?:你的朋友正在书荒，快去帮帮他吧|你身边有不少朋友还没看到本章呢，快去给他们剧透吧|'
+                r'恭喜你可以去书友们那里给他们剧透了，他们一定会“羡慕嫉妒恨”的|'
+                r'你怎么这么“好看”，你的颜值已经爆表，快去书友群里炫耀吧|'
+                r'听说和异性朋友讨论本书情节的，很容易发展成恋人哦)[！!。]?',tail.strip()):
+            text=before.rstrip()
+    return text,set()
+
+
+def _chapter_body(parts,domain):
+    if domain!='m.hwtxt.com':
+        return '\n\n'.join(parts)
+    # 모바일 페이지가 한 단어를 두 쪽으로 나눌 수 있다. 문장부호로 끝난 문단의 줄바꿈은 보존한다.
+    result=[parts[0]]
+    for left,right in zip(parts,parts[1:]):
+        if not (re.search(r'[一-鿿]$',left) and re.match(r'[一-鿿，。、！？；：”’]',right)):
+            result.append('\n\n')
+        result.append(right)
+    return ''.join(result)
+
+
 def read_chapter(work,chapter,key):
     d=work.domain
     base=chapter.url
@@ -484,18 +594,24 @@ def read_chapter(work,chapter,key):
                 heading=chapter.title
         if d in ARTICLES:
             heading=heading.removesuffix('-《'+work.title+'》')
+        if d=='m.hwtxt.com':
+            heading=heading.removesuffix(' '+work.title).strip()
         if d=='sudugu.cc':
             heading=heading.removeprefix(work.title+' > ')
         count=re.search(r'[（(](\d+)\s*/\s*(\d+)[）)]$',heading)
-        if count:
+        # 思兔阅读에서 목차와 본문에 똑같이 적힌 (2/2)는 독립 회차의 부제일 수 있다.
+        # 실제로 이어 읽을 쪽이 있거나 제목이 다르면 아래의 순서·주소 검증을 그대로 거친다.
+        targets={a for a,t in _links(page.root,url) if t in ('下一页','下一頁','下页','下頁')}
+        if count and not (d=='sto66.com' and n==1 and not targets and heading==ss.normalized(chapter.title)):
             total=total or int(count[2])
             if int(count[1])!=n or int(count[2])!=total or n>total:
                 raise ValueError('회차의 페이지 순서가 다릅니다.')
             heading=heading[:count.start()].strip()
         if ss.title_key(heading)!=ss.title_key(chapter.title):
             raise ValueError('목차와 본문의 회차 제목이 다릅니다.')
-        targets={a for a,t in _links(page.root,url) if t in ('下一页','下一頁','下页','下頁')}
         text=_body(page,d,bool(targets))
+        if d=='m.hwtxt.com':
+            text,targets=_mobile_parts(page,base,n,text)
         if d=='xbiquge345.com':
             # 한 HTML에 여러 쪽이 합쳐져 있다. 같은 회차 제목과 전체 쪽 순서를 확인하고 안내만 걷어낸다.
             marker=r'(?:（本章未完，请点击下一页继续阅读）)?([^\n]{1,160}?)\(第(\d+)/(\d+)页\)'
@@ -523,9 +639,11 @@ def read_chapter(work,chapter,key):
         if not targets:
             if total and n!=total or re.search(r'本章未完|下[一页頁]+继续阅读',text[-160:]):
                 raise ValueError('마지막 페이지까지 읽지 못했습니다.')
-            title,body=validate_episode(chapter,heading,'\n\n'.join(parts))
+            title,body=validate_episode(chapter,heading,_chapter_body(parts,d))
             return dict(title=title,text=body)
         expected=re.sub(r'(?=\.s?html$)','_'+str(n+1),base)
+        if d=='m.hwtxt.com':
+            expected=base+'?page='+str(n+1)
         if targets!={expected} or expected==base:
             raise ValueError('본문이 같은 회차의 다음 페이지로 이어지지 않습니다.')
         url=expected
@@ -544,7 +662,7 @@ def dispatch(item):
     if action=='open':
         return overview(work,key)
     if action=='more':
-        return _next(work,key,item['cursor'],item['offset'])
+        return _next(work,key,item['cursor'],item['offset'],item.get('previous'))
     if action=='chapter':
         return read_chapter(work,cs.Chapter(**item['chapter']),key)
     raise ValueError('지원하지 않는 읽기 방식입니다.')

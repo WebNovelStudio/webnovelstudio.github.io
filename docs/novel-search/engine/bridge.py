@@ -399,7 +399,10 @@ def step(key, item, meta, body):
             return json.dumps({'request':request.params})
         return json.dumps({'error':'한 작업의 요청 한도를 초과했습니다.'})
     except Exception as error:
-        kind = ('systematic' if isinstance(error,SystematicTextDamage) else
+        # HTTP 상태를 메시지 번역과 분리한다. 접근 거부를 건너뛴 회차로 누적하지 않는다.
+        kind = ('denied' if isinstance(error,search.SourceBlocked) else
+                'limited' if isinstance(error,HTTPError) and error.code==429 else
+                'systematic' if isinstance(error,SystematicTextDamage) else
                 'damaged' if isinstance(error,DamagedChapter) else
                 'encoding' if isinstance(error,PublicEncodingError) else 'source')
         return json.dumps({'error':str(error)[:240] or '응답을 확인하지 못했습니다.', 'kind':kind})

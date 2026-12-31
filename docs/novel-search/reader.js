@@ -1,6 +1,6 @@
-import {read, translate} from './client.js?v=089-6';
-import {enqueue} from './downloads.js?v=089-6';
-import {catalog} from './catalog-088.js?v=089-6';
+import {read, translate} from './client.js?v=089-7';
+import {enqueue} from './downloads.js?v=089-7';
+import {catalog} from './catalog-088.js?v=089-7';
 
 const el = id => document.getElementById(id);
 let current;
@@ -101,7 +101,9 @@ export async function openBook(work, onSave, onAuthor) {
   try {
     link('book-link',work.url,work.domain);
     el('book-link').dataset.resultUrl=work.url;
-    const reply = await read({action:'open',domain:work.domain,work},signal);
+    const reply = await read({action:'open',domain:work.domain,work},signal,notice=>{
+      if (!signal.aborted) el('book-status').textContent='목차 확인 중 · '+notice;
+    });
     if (signal.aborted) return;
     const {info} = reply;
     // 상세 화면에서 처음 확인한 필명은 클릭한 검색 결과에만 반영한다.
@@ -217,7 +219,9 @@ async function more(book, auto=false) {
     el('more').textContent='목차 불러오기 중지';
     el('toc-status').textContent='다음 목차를 불러오고 있습니다.';
     const data=await read({action:'more',domain:book.work.domain,work:book.work,
-      previous:book.rows.at(-1) || null,cursor:book.cursor,offset:book.rows.length,lastPath:book.lastPath},signal);
+      previous:book.rows.at(-1) || null,cursor:book.cursor,offset:book.rows.length,lastPath:book.lastPath},signal,notice=>{
+      if (!signal.aborted) el('toc-status').textContent='다음 목차 확인 중 · '+notice;
+    });
     signal.throwIfAborted();
     append(book,data);
     } while (auto && book.cursor && book.cursor!==book.rows.at(-1)?.url);

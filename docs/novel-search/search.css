@@ -67,6 +67,7 @@
 .placeholder {flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:0;padding:12px 20px 44px;text-align:center;color:var(--muted);overflow:auto}
 .placeholder h3 {margin:1px 0 0;font-size:16px;font-weight:650;color:var(--text)}
 .placeholder p {margin:0;max-width:245px;word-break:keep-all;line-height:1.7;font-size:13px;overflow-wrap:anywhere}
+.placeholder .direct-guide {display:block;margin-top:12px}
 .placeholder .illustration {width:clamp(83px,7vw,112px);height:auto;max-height:34%;color:color-mix(in srgb,var(--accent-text),var(--muted) 47%);margin-bottom:6px;flex-shrink:0}
 .illustration .ink {stroke:var(--accent-text);stroke-width:2.6}
 .illustration .wash {fill:var(--accent-soft)}
@@ -103,6 +104,17 @@
 }
 #work-list .work-external:hover {background:var(--link-bg)}
 #work-list .work-external .link-tag {background:var(--link-bg);color:var(--link-fg);border:1px solid color-mix(in srgb,var(--link-fg) 36%,transparent)}
+/* 작품과 원문 목차는 별도 링크다. 작은 화면에서도 제목과 작가가 위아래로 겹치지 않도록 한다. */
+#work-list .work-taiwan {display:grid;grid-template-columns:minmax(0,1fr) auto}
+#work-list .work-taiwan .work-toc-link {
+  display:flex;align-items:center;justify-content:center;gap:3px;padding:10px;min-height:44px;
+  box-shadow:none;border-left:1px solid var(--line);font-size:12px;font-weight:650
+}
+#work-list .work-taiwan .work-meta {flex-wrap:wrap}
+@media(max-width:475px) {
+  #work-list .work-taiwan a[data-work] {padding:12px}
+  #work-list .work-taiwan .work-toc-link {padding:8px}
+}
 #work-list a:focus-visible {outline:2px solid var(--accent);outline-offset:-3px}
 @media(max-width:475px) {
   :is(.work-external,.work-menu) .work-meta {flex-wrap:wrap}

@@ -788,11 +788,37 @@ export const catalog = {
         "www.sto66.com"
       ],
       "route": "search",
-      "note": "공개 목록 안의 작품을 검색합니다. 다른 작품은 주소를 붙여 넣으세요",
+      "note": "첫 화면에서 찾지 못하면 공개 인기 순위와 장편 순위에서도 찾습니다. 작품 주소도 입력할 수 있습니다.",
       "readable": true,
       "listOnly": true,
       "pageOnly": false,
       "txtMenu": true
+    },
+    {
+      "id": "twkan.com",
+      "name": "대만소설망",
+      "native": "台灣小說網",
+      "region": "중어권",
+      "kind": "mirror",
+      "home": "https://twkan.com/",
+      "searchTemplate": "https://twkan.com/search/{query}/1.html",
+      "hosts": [
+        "twkan.com"
+      ],
+      "route": "search",
+      "note": "공개 검색으로 제목과 작가를 확인합니다. 전체 목차와 본문은 원문 사이트에서 열어 보세요.",
+      "readable": false,
+      "listOnly": false,
+      "pageOnly": true,
+      "txtMenu": false,
+      "workPattern": "^/book/([0-9]{1,12})\\.html$",
+      "form": [
+        "https://twkan.com/search",
+        "searchkey",
+        {
+          "searchtype": "all"
+        }
+      ]
     },
     {
       "id": "88xiaoshuo.net",
@@ -1019,10 +1045,10 @@ export const catalog = {
         "m.hwtxt.com"
       ],
       "route": "search",
-      "note": "검색 결과에서 작품 페이지를 엽니다. 해당 사이트에서 TXT 메뉴와 이용 조건을 확인하세요",
-      "readable": false,
+      "note": "공개 목록과 순위에서 검색합니다. 작품 주소로도 목차를 열고 여러 쪽으로 나뉜 본문을 저장할 수 있습니다.",
+      "readable": true,
       "listOnly": true,
-      "pageOnly": true,
+      "pageOnly": false,
       "txtMenu": true,
       "workPattern": "^(?:/(\\d+_\\d+)/|/(\\d+_\\d+)/)$"
     },
