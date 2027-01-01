@@ -1,5 +1,5 @@
-import {catalog} from './catalog-088.js?v=089-11';
-import {read, setIntervalFor, clearPreviews} from './client.js?v=089-11';
+import {catalog} from './catalog-088.js?v=089-12';
+import {read, setIntervalFor, clearPreviews} from './client.js?v=089-12';
 
 const el = id=>document.getElementById(id);
 const jobs = new Map();

@@ -52,7 +52,40 @@ def _key(domain, url):
         return ROUTES[domain].key(urlsplit(url).path)
 
 
+def _section_title(label):
+    # 제목 뒤의 (1-578)은 작품 내 장 범위다. 실제로 공개된 절의 수와 다르다.
+    return re.sub(r'\s*[(（]\d+\s*[-~]\s*\d+[）)]$','',ss.normalized(label)).strip()
+
+
+def _cards(domain,page,address):
+    # 제목·필명·최신화·소개가 하나의 링크다. 다른 카드의 필명이 섞이지 않게 같은 링크 안에서만 읽는다.
+    fields={'sjks88.com':('b','div.bookWriter'), 'm.xncwxw.net':('p.title','p.author'),
+            'alicesw.com':('h3.book-title','p.book-feature__author')}
+    heading,credit=fields[domain]
+    found={}
+    for anchor in matching(page.root.nodes(),'a'):
+        path=anchor.attrs.get('href') or ''
+        if not re.fullmatch(ROUTES[domain].book,path):
+            continue
+        title=ss.normalized(plain_text(next(matching(anchor.nodes(),heading),None)))
+        if not title:
+            continue
+        field=next(matching(anchor.nodes(),credit),None)
+        if domain=='sjks88.com':
+            title=_section_title(title)
+            field=next(matching(field.nodes(),'span'),None) if field else None
+        author=plain_text(field).split('|')[-1].strip()
+        if domain=='m.xncwxw.net' and not re.match('作者[:：]',author):
+            author=''
+        if 0<len(title)<=300:
+            found[path]=ss.Work(title,urljoin(address,path),domain,'사이트 공개 검색',author=bylines._name(author))
+    return tuple(found.values())
+
+
 def _titles(domain, page, address):
+    if (domain=='alicesw.com' or domain=='sjks88.com' and '/e/search/' in address or
+            domain=='m.xncwxw.net' and address.endswith('/s.php')):
+        return _cards(domain,page,address)
     data={}
     # 순위 페이지에는 작품마다 같은 주소의 '읽기' 링크가 붙는다. 제목과 필명을 카드 하나에서 읽는다.
     if domain=='sto66.com' and '/ranking/' in address:
@@ -79,7 +112,7 @@ def _titles(domain, page, address):
         key=_key(domain,url)
         if not key or not title or len(title)>300:
             continue
-        if domain in ARTICLES:
+        if domain in ARTICLES or domain=='sjks88.com':
             title=re.sub(r'^\[[^\]]{1,23}\]\s*','',title)
         if domain in ('jingjiaoba.com','zei8.vip'):
             quoted=re.search('《([^》]+)》',title)
@@ -245,8 +278,15 @@ def search(domain, query):
     def find(term):
         request=origin(domain)+r.search.replace('{query}',quote(term,safe=''))
         # 구형 검색 폼은 글자를 GB 계열로 받아 UTF-8 요청이면 빈 목록이 나온다.
-        codec='gb18030' if domain in ('qbtr.cc','jpxs123.com','wkzw.org') else 'utf-8'
-        form=urlencode([(r.field,term),*r.extra],encoding=codec).encode('ascii') if r.field else None
+        codec='gb18030' if domain in ('qbtr.cc','jpxs123.com','wkzw.org','sjks88.com','m.xncwxw.net') else 'utf-8'
+        keyword=term
+        if domain=='sjks88.com':
+            # 검색 폼 제한은 4~20바이트다. 글자를 자르지 않고 줄인 뒤 원래 입력 전체와 다시 대조한다.
+            while keyword and len(keyword.encode(codec))>20:
+                keyword=keyword[:-1]
+            if len(keyword.encode(codec))<4:
+                return []
+        form=urlencode([(r.field,keyword),*r.extra],encoding=codec).encode('ascii') if r.field else None
         page, address=_fetch(domain,request,form)
         # 文客中文 등은 검색 결과가 한 건이면 작품 화면으로 곧바로 이동한다.
         direct=_name(page,domain) if _key(domain,address) else ''
@@ -267,6 +307,8 @@ def search(domain, query):
         failure=error
     # 검색 메뉴가 비로그인으로 열리지 않는 사이트와 검색 결과가 비어 있는 경우에만 공개 목록을 이용한다.
     limited=not matches
+    if domain=='alicesw.com':
+        limited=False  # 작품 목록·본문을 별도 요청하지 않는다.
     if limited:
         matches=[replace(w,via='공개 작품 목록') for w in _home(domain,int(monotonic()//600))
                  if ss.matches(w.title,query)]
@@ -302,7 +344,7 @@ def _name(page,domain):
             name=name.removesuffix('章节列表')
         if domain in FAMILY:
             name=re.split('作者[:：]',name)[0]
-    return ss.normalized(name)
+    return _section_title(name) if domain=='sjks88.com' else ss.normalized(name)
 
 
 def _catalog(work, page, address, key):
@@ -311,6 +353,12 @@ def _catalog(work, page, address, key):
     # 中文看의 첫 목록은 최신 회차 요약이다. 전체 목록을 고른 다음 마지막 링크도 대조한다.
     groups=list(matching(page.root.nodes(),route.listing))
     root=(groups[-1] if domain in ('zwkan.cc','m.hwtxt.com') else groups[0]) if groups else None
+    if domain=='m.xncwxw.net':
+        # 최신 5건과 전체 목록은 같은 클래스를 사용한다. '전체' 표제 바로 뒤의 목록만 쓴다.
+        container=locate(page,'div.info_chapters')
+        children=[c for c in container.children if not isinstance(c,str)] if container else []
+        root=next((child for prev,child in zip(children,children[1:]) if child.tag=='ul' and
+                   child.has_class('p2') and prev.tag=='p' and plain_text(prev).startswith('全部章节')),None)
     if root is None:
         raise ValueError('공개 목차를 찾을 수 없습니다.')
     if domain in FAMILY:
@@ -366,6 +414,8 @@ def _page_no(work,address,key):
         if address==origin(work.domain)+'/chapter/'+key+'.html':
             return 1
         pattern=re.escape(origin(work.domain)+'/chapter/'+key+'/')+r'([1-9]\d{0,3})\.html'
+    elif route.pages=='xnc':
+        pattern=re.escape(origin(work.domain)+'/'+key.split('_')[1])+r'_page_([1-9]\d{0,3})/'
     elif route.pages=='mobile':
         pattern=re.escape(work.url)+r'([1-9]\d{0,3})/'
     elif route.pages=='trang':
@@ -445,6 +495,23 @@ def _rows(work,page,address,key,offset=0,previous=None):
                 later=True
         if later and not more:
             raise ValueError(f'{n+1}번째 목차 링크가 빠져 있습니다. 원문 목차를 확인하세요.')
+    if domain=='m.xncwxw.net':
+        # 20개씩 공개되며 현재 쪽과 마지막 쪽을 선택 상자에도 표시한다. 다음 링크가 사라진 경우 조기 완료 금지.
+        options=locate(page,'div.listpage')
+        choices=list(matching(options.nodes(),'option')) if options else []
+        numbers=[_page_no(work,urljoin(address,x.attrs.get('value','')).split('#')[0],key) for x in choices]
+        selected=[num for x,num in zip(choices,numbers) if 'selected' in x.attrs]
+        if (not numbers or numbers!=list(range(1,len(numbers)+1)) or selected!=[n] or
+                offset!=20*(n-1) or bool(more)!=(n<len(numbers)) or more and len(items)!=20):
+            raise ValueError('현재 목차와 공개된 쪽 순서가 일치하지 않습니다.')
+        if not more:
+            latest=locate(page,'ul.p2')
+            last_link=next(_links(latest,address),None) if latest else None
+            if not last_link or last_link[0]!=items[-1].url:
+                raise ValueError('마지막 공개 회차를 확인할 수 없습니다.')
+    if domain=='sjks88.com' and any(t!='第'+str(i)+'节' or not u.endswith('/'+str(i)+'.html')
+                                    for i,(u,t) in enumerate(links,1)):
+        raise ValueError('원문 목차의 절 순서가 일치하지 않습니다.')
     if more and (tail:=recent_tail(work,page,items,offset)):
         items.extend(tail)
         more=''
@@ -478,7 +545,8 @@ def overview(work,key):
         summary=re.sub(r'点击阅读.*?收藏此书我要推荐[>》]?$', '', summary).strip()
         if summary.rstrip(' ：:') == '关于'+name:
             summary=''
-    work=replace(work,title=name,author=page.meta('og:novel:author') or work.author,summary=summary)
+    author=page.meta('og:novel:author') or work.author or bylines.profile_author(domain,page)
+    work=replace(work,title=name,author=author,summary=summary)
     address=work.url
     if not re.fullmatch(r.contents,urlsplit(address).path):
         address=next((u for u,t in _links(page.root,address) if _key(domain,u)==key
@@ -507,6 +575,22 @@ def _next(work,key,cursor,offset,previous=None):
     return dict(chapters=[asdict(row) for row in rows],more=more)
 
 
+def _xnc_text(text,has_next):
+    # 각 쪽에 반복되는 사이트 공지와 주소만 제거한다. 주소 다음에 공백 없이 첫 문장이 이어지기도 한다.
+    text=re.sub(r'^(?:搜索，用户注册与阅读记录，书架等功能重新开放\s*)?'
+                r'百度搜索新暖才文学网,即可找到我们,网址为拼音缩写https://www\.xncwxw\.me\s*'
+                r'\(前面加https，http可能无法访问\),\s*即将改版,更多精彩小说请点击"首页-分类-其他小说"\s*'
+                r'书架功能已恢复，可注册登录账号\s*','',text)
+    text=re.sub(r'^翠微居\s+新暖才文学网\s+H小说\s+未删节\s+全文阅读\s+尽在\s+http://www\.xncwxw\.com/'
+                r'(?:\.xsxsb\.info)?\s*','',text)
+    text=re.sub(r'\.cang[－-]?jia\.','',text)
+    if has_next:
+        text=re.sub(r'\s*本章未完，请点击下一页继续阅读》》$','',text)
+    if re.search(r'正在手打中，请稍等|xncwxw\.|\.xsxsb\.info|百度搜索新暖才文学网|书架功能已恢复|\.cang[－-]?jia',text,re.I):
+        raise ValueError('작성 중 안내 또는 사이트 문구가 남아 온전한 본문을 확인하지 못했습니다.')
+    return text
+
+
 def _body(page,domain,has_next):
     box=locate(page,ROUTES[domain].body)
     if not box:
@@ -526,6 +610,8 @@ def _body(page,domain,has_next):
             node.children=[re.sub(r'(?<=[，。！？：；、”’…])\r?\n[ \t]*(?=[一-龥“‘])','',part)
                            if isinstance(part,str) else part for part in node.children]
     text=chapter_text(box)
+    if domain=='m.xncwxw.net':
+        text=_xnc_text(text,has_next)
     if domain=='truyenfull.live':
         # 회차마다 위치와 문구가 다른 독립된 안내 행만 뺀다. 대사·본문의 사이트 이름은 유지한다.
         promo=(r'(?:Đọc tiếp các chương mới nhất tại|Theo dõi bản đầy đủ, cập nhật nhanh nhất tại|'
@@ -683,7 +769,7 @@ def article_text(domain, text, mark):
 
 
 def _chapter_body(parts,domain):
-    if domain!='m.hwtxt.com':
+    if domain not in ('m.hwtxt.com','m.xncwxw.net'):
         return '\n\n'.join(parts)
     # 모바일 페이지가 한 단어를 두 쪽으로 나눌 수 있다. 문장부호로 끝난 문단의 줄바꿈은 보존한다.
     result=[parts[0]]
@@ -710,6 +796,17 @@ def read_chapter(work,chapter,key,confirm=None):
         if d in ('truyenfull.live','truyenyy.mobi'):
             selector='a.chapter-title'
         heading=ss.normalized(plain_text(locate(page,selector)))
+        if d=='sjks88.com':
+            heading=heading.removeprefix(work.title+' ')
+        if d=='m.xncwxw.net':
+            # 탭 제목이나 h1은 작품명이다. 본문 바로 위에서 회차명과 분할 쪽 번호를 함께 대조한다.
+            if ss.title_key(heading)!=ss.title_key(work.title):
+                raise ValueError('회차 페이지가 다른 작품입니다.')
+            label=ss.normalized(plain_text(locate(page,'div#nr_title')))
+            split=re.fullmatch(r'(.+?)\(第(\d+)/(\d+)页\)',label)
+            if not split:
+                raise ValueError('회차 이름이나 쪽 번호를 확인할 수 없습니다.')
+            heading=split[1]+'('+split[2]+'/'+split[3]+')'
         if d=='qbtr.cc':
             number=urlsplit(base).path.rsplit('/',1)[-1].split('.')[0]
             if heading==work.title+' 第'+number+'章' and chapter.title=='第'+number+'节':

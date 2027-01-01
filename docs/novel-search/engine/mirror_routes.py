@@ -101,6 +101,16 @@ ROUTES.update({
         '', '', '', '', '/io/searchtp/searchBooks?find=&findinname={query}&tag=', prefix=''),
     # 전체 목차 자동 요청이 제한된 대만소설망은 공개 제목 검색과 외부 작품 링크만 지원한다.
     'twkan.com': Route(r'/book/([0-9]{1,12})\.html','','','','','/search','searchkey',(('searchtype','all'),),prefix=''),
+    # 휴대폰독서망은 원문이 나눈 절, 신난재문학망은 작품별 전체 목차와 회차의 분할 쪽을 따른다.
+    'sjks88.com': Route(r'/([A-Za-z][A-Za-z0-9]{0,19}/[0-9]{1,12})\.html',
+        r'/([A-Za-z][A-Za-z0-9]{0,19}/[0-9]{1,12})\.html',
+        r'/([A-Za-z][A-Za-z0-9]{0,19}/[0-9]{1,12})/[0-9]{1,8}\.html',
+        'div.list','div.content','/e/search/indexsearch.php','keyboard',(('show','title'),('classid','0'))),
+    'm.xncwxw.net': Route(r'/([0-9]{1,8}_[0-9]{1,12})/',r'/([0-9]{1,8}_[0-9]{1,12})/',
+        r'/([0-9]{1,8}_[0-9]{1,12})/[0-9]{1,14}\.html','ul.p2','div#nr1',
+        '/s.php','keyword',(('t','1'),),pages='xnc',prefix=''),
+    # 검색 카드에 공개된 작품 주소와 필명만 표시한다.
+    'alicesw.com': Route(r'/books/([0-9]{1,12})','','','','','/search?q={query}&f=title'),
     # 화문 TXT의 최근 회차와 전체 목록을 구별하고 같은 회차의 공개 분할 페이지를 연결한다.
     'm.hwtxt.com': Route(r'/(\d+_\d+)/',r'/(\d+_\d+)/',r'/(\d+_\d+)/\d+\.html',
         'ul.chapter','div#nr1',pages='mobile',prefix=''),

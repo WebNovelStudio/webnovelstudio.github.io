@@ -1,9 +1,9 @@
 // 기존 링크 전용 목록이 브라우저에 남아 있어도 검색 경로가 포함된 목록을 읽는다.
-import {catalog} from './catalog-088.js?v=089-11';
+import {catalog} from './catalog-088.js?v=089-12';
 
-import {connected, local, read, quotaWait, prepareSearch} from './client.js?v=089-11';
-import {openBook, closeBook, showPane, syncBookAuthor} from './reader.js?v=089-11';
-import {initQueue} from './downloads.js?v=089-11';
+import {connected, local, read, quotaWait, prepareSearch} from './client.js?v=089-12';
+import {openBook, closeBook, showPane, syncBookAuthor} from './reader.js?v=089-12';
+import {initQueue} from './downloads.js?v=089-12';
 
 const pageSize = 20;
 const byId = id => document.getElementById(id);
@@ -145,11 +145,13 @@ function setLink(link, action, suffix = '') {
 // 수동 범위는 자동 감지보다 우선한다. 베트남어 번역 전용 사이트는 중국어 검색에 섞지 않는다.
 function searchSites(title) {
   const mode = scope.value;
-  if (mode === 'custom') return matchingSites();
+  // 성인용 작품을 포함하는 출처는 개별 선택한 경우에만 검색어를 전송한다.
   if (siteById.has(mode)) return [siteById.get(mode)];
+  const automatic = (mode === 'custom' ? matchingSites() : sites).filter(s=>!s.selectOnly);
+  if (mode === 'custom') return automatic;
   const region = mode === 'auto' ? detectRegion(title) : regions.get(mode);
-  if (!region) return sites;
-  return sites.filter(s => s.region === region ||
+  if (!region) return automatic;
+  return automatic.filter(s => s.region === region ||
     (mode === 'auto' && region === '중어권' && s.region === '베트남권' && s.rawChinese));
 }
 
@@ -293,12 +295,14 @@ function renderList() {
 
 function parseAddress(raw) {
   const first = raw.split(/[/?#]/, 1)[0].toLowerCase();
-  const bareHost = sites.some(site => site.hosts.includes(first));
+  const bareHost = first==='oop.tw' || sites.some(site => site.hosts.includes(first));
   const explicitAddress = /^(?:[a-z][a-z0-9+.-]*:\/\/|https?:|javascript:|data:|file:|\/\/)/i.test(raw);
   if (!explicitAddress && !bareHost) return {isAddress: false};
   try {
     const url = new URL(bareHost ? 'https://' + raw : raw);
     const site = sites.find(item => item.id === url.hostname) ?? sites.find(item => item.hosts.includes(url.hostname));
+    // OOP의 대표 주소는 www로 연결된다. 직접 입력도 실제 작품 경로만 새 탭으로 연다.
+    if (site?.id==='oop.tw' && url.hostname==='oop.tw') url.hostname='www.oop.tw';
     // 대만소설망 원문 목차를 붙여 넣으면 같은 번호의 작품과 목차를 함께 표시한다.
     if (site?.id==='twkan.com' && /^\/book\/\d{1,12}\/index\.html$/.test(url.pathname)) {
       url.pathname=url.pathname.replace('/index.html','.html');
@@ -391,7 +395,7 @@ for (const s of sites) {
     group.label = kindLabel(s) + ' · ' + regionLabel(s.region);
     scope.append(group);
   }
-  const option=new Option(s.name+(s.route==='manual'?' · 직접 검색 ↗':s.pageOnly?' · 작품 페이지 ↗':s.listOnly?' · 공개 목록':''), s.id);
+  const option=new Option(s.name+(s.selectOnly?' · 개별 선택 · 성인 포함':s.route==='manual'?' · 직접 검색 ↗':s.pageOnly?' · 작품 페이지 ↗':s.listOnly?' · 공개 목록':''), s.id);
   option.title=sourceLabel(s);
   group.append(option);
 }

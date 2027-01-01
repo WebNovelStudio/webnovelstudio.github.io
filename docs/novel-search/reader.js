@@ -1,6 +1,6 @@
-import {read, translate} from './client.js?v=089-11';
-import {enqueue} from './downloads.js?v=089-11';
-import {catalog} from './catalog-088.js?v=089-11';
+import {read, translate} from './client.js?v=089-12';
+import {enqueue} from './downloads.js?v=089-12';
+import {catalog} from './catalog-088.js?v=089-12';
 
 const el = id => document.getElementById(id);
 let current;
@@ -234,6 +234,11 @@ function append(book, info) {
     book.complete=false;
     book.status='마지막 공개 회차를 확인하지 못했습니다.';
   } else if (!book.complete) book.status ||= '목차 일부만 확인했습니다.';
+  // 두 출처 모두 웹 도구의 선택 순번과 원문에 쓰인 장 번호가 다를 수 있다.
+  if (!book.status && book.complete && book.work.domain==='sjks88.com')
+    book.status='원문에서 나눈 절(节) 단위입니다. 한 절에 여러 장이 포함될 수 있습니다.';
+  if (!book.status && book.complete && book.work.domain==='m.xncwxw.net')
+    book.status='원문 목차에 있는 항목만 표시합니다. 왼쪽 순번과 원문 회차 번호가 다를 수 있습니다.';
   el('toc-status').textContent=book.status;
   el('more').hidden=!cursor;
   el('more').disabled=false;

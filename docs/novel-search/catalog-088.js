@@ -1444,6 +1444,117 @@ export const catalog = {
       "txtMenu": false,
       "note": "베트남어 제목으로 찾고 작품 페이지를 새 탭에서 엽니다. 웹 도구에서 본문 읽기와 TXT 저장은 지원하지 않습니다.",
       "workPattern": "^/truyen/([0-9]+-[a-z0-9-]+)$"
+    },
+    {
+      "id": "sjks88.com",
+      "name": "휴대폰독서망",
+      "native": "手机看书",
+      "region": "중어권",
+      "kind": "mirror",
+      "home": "https://www.sjks88.com/",
+      "searchTemplate": null,
+      "hosts": [
+        "www.sjks88.com"
+      ],
+      "route": "search",
+      "note": "원문이 나눈 절(节) 순서로 표시합니다. 한 절에 여러 장이 포함될 수 있습니다. 목차 위에서 원문 TXT 메뉴가 있는 작품 페이지를 열 수 있습니다.",
+      "readable": true,
+      "listOnly": false,
+      "pageOnly": false,
+      "txtMenu": true,
+      "workPattern": "^/[A-Za-z][A-Za-z0-9]{0,19}/[0-9]{1,12}\\.html$",
+      "form": [
+        "https://www.sjks88.com/e/search/indexsearch.php",
+        "keyboard",
+        {
+          "show": "title",
+          "classid": "0"
+        }
+      ]
+    },
+    {
+      "id": "m.xncwxw.net",
+      "name": "신난재문학망",
+      "native": "新暖才文学网",
+      "region": "중어권",
+      "kind": "mirror",
+      "home": "https://m.xncwxw.net/",
+      "searchTemplate": null,
+      "hosts": [
+        "m.xncwxw.net"
+      ],
+      "route": "search",
+      "note": "상단 최신 목록과 구분해 전체 목차를 순서대로 불러옵니다. 원문에 누락된 회차가 있거나 작성 중인 경우가 있습니다.",
+      "readable": true,
+      "listOnly": false,
+      "pageOnly": false,
+      "txtMenu": false,
+      "workPattern": "^/[0-9]{1,8}_[0-9]{1,12}/$",
+      "form": [
+        "https://m.xncwxw.net/s.php",
+        "keyword",
+        {
+          "t": "1"
+        }
+      ]
+    },
+    {
+      "id": "alicesw.com",
+      "name": "앨리스서옥",
+      "native": "爱丽丝书屋",
+      "region": "중어권",
+      "kind": "mirror",
+      "home": "https://www.alicesw.com/",
+      "searchTemplate": "https://www.alicesw.com/search?q={query}&f=title",
+      "hosts": [
+        "www.alicesw.com"
+      ],
+      "route": "search",
+      "note": "성인용 작품이 포함되어 이 출처를 직접 선택한 경우에만 검색합니다. 작품은 원문 사이트에서 확인하세요.",
+      "readable": false,
+      "listOnly": false,
+      "pageOnly": true,
+      "txtMenu": false,
+      "workPattern": "^/books/[0-9]{1,12}$",
+      "selectOnly": true
+    },
+    {
+      "id": "oop.tw",
+      "name": "단편소설 OOP",
+      "native": "短篇小說",
+      "region": "중어권",
+      "kind": "mirror",
+      "home": "https://www.oop.tw/",
+      "searchTemplate": "https://www.oop.tw/search/?searchkey={query}&searchtype=all",
+      "hosts": [
+        "www.oop.tw"
+      ],
+      "route": "manual",
+      "note": "사이트에서 사람 확인을 요청합니다. 직접 검색으로 제목을 찾고 원문에서 읽어 보세요.",
+      "readable": false,
+      "listOnly": false,
+      "pageOnly": true,
+      "txtMenu": false,
+      "workPattern": "^/abooka/a[0-9]{1,16}a/$"
+    },
+    {
+      "id": "wfxs.tw",
+      "name": "미풍소설망",
+      "native": "微風小說網",
+      "region": "중어권",
+      "kind": "mirror",
+      "home": "https://www.wfxs.tw/",
+      "searchTemplate": "https://www.wfxs.tw/s.html?type=articlename&s={query}",
+      "hosts": [
+        "www.wfxs.tw"
+      ],
+      "route": "manual",
+      "note": "사이트에서 사람 확인을 요청합니다. 직접 검색으로 제목을 찾고 원문에서 읽어 보세요.",
+      "readable": false,
+      "listOnly": false,
+      "pageOnly": true,
+      "txtMenu": false,
+      "workPattern": "^/(?:xiaoshuo/[0-9]{1,12}/|booklist/[0-9]{1,12}\\.html)$"
     }
   ],
   "excluded": [

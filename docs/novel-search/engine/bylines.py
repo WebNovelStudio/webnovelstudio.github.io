@@ -93,6 +93,14 @@ def _meta(page):
     return _name(page.meta('og:novel:author') or page.meta('book:author') or page.meta('novel:author'))
 
 
+def profile_author(domain,page):
+    # 직접 주소로 연 경우에도 작품 정보의 명시적인 작가 표기만 사용한다.
+    selector={'sjks88.com':'div.autor2','m.xncwxw.net':'p.p1'}.get(domain)
+    if not selector:
+        return ''
+    return _unique(plain_text(n) for n in matching(page.root.nodes(),selector) if _LABEL.match(plain_text(n)))
+
+
 def _book(domain,raw,address=''):
     # 작품별 메타데이터를 우선한다. 'meta author'는 사이트 운영자일 수 있다.
     head=Page(raw[:65536].split('</head>',1)[0])
@@ -101,6 +109,8 @@ def _book(domain,raw,address=''):
         return name
     # 목차 아래의 추천 목록에 다른 작품의 저자가 포함되는 경우를 피한다.
     page=Page(raw[:240000])
+    if name:=profile_author(domain,page):
+        return name
     # 관련 작품과 본작을 섞지 않도록 최상위 Book의 author만 읽는다. 사이트 스크립트는 실행하지 않는다.
     # JSON-LD를 배열이나 @graph로 묶는 출처도 있다. 다른 작품 주소는 제외한다.
     credits=[]
