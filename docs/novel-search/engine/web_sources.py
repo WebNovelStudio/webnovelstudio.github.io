@@ -40,7 +40,7 @@ def _feed(url, domain, period):
     if final != url or '<!DOCTYPE' in raw.upper():
         raise ValueError('공개 작품 목록 주소 또는 형식이 변경되었습니다.')
     doc = ElementTree.fromstring(raw)
-    if domain == 'ixdzs.tw':
+    if domain in ('ixdzs.tw','ixdzs8.com'):
         return [(row.findtext('link', ''), row.findtext('title', '').split('》',1)[0].lstrip('《'))
                 for row in doc.findall('./channel/item')]
     return [(el.text or '', '') for el in doc.findall('./{*}url/{*}loc')]
@@ -139,6 +139,8 @@ def find(domain, query):
     limited = domain in LISTS
     if domain == estar.DOMAIN:
         works = estar.find(query)
+    elif domain == 'www.quanben.io':
+        works = ss.direct_search(query,domain)
     elif limited:
         works = _public_matches(domain, query)
     elif domain in FALLBACK:

@@ -1,6 +1,5 @@
-import {read, translate} from './client.js?v=089-12';
-import {enqueue} from './downloads.js?v=089-12';
-import {catalog} from './catalog-088.js?v=089-12';
+import {read, translate, activeSites} from './client.js?v=089-13';
+import {enqueue} from './downloads.js?v=089-13';
 
 const el = id => document.getElementById(id);
 let current;
@@ -36,7 +35,7 @@ el('range-toggle').onclick=()=>{
 
 function link(id, url, domain) {
   const host = new URL(url);
-  const source = catalog.sites.find(s=>s.id===domain);
+  const source = activeSites.find(s=>s.id===domain);
   if (host.protocol !== 'https:' || host.port || host.username || host.password || !source.hosts.includes(host.hostname))
     throw Error('등록된 원문 사이트 주소를 확인하세요.');
   el(id).href = host.href;
@@ -86,7 +85,10 @@ export async function openBook(work, onSave, onAuthor) {
   showArticle(false);
   el('book').scrollTop=0;
   el('close-book').hidden=false;
-  const supported=catalog.sites.find(s=>s.id===work.domain)?.readable;
+  const source=activeSites.find(s=>s.id===work.domain);
+  book.external=source?.externalToc ? source : null;
+  el('reader').classList.toggle('external-toc',Boolean(book.external));
+  const supported=source?.readable || book.external;
   showPane(supported ? 'toc' : 'detail');
   tocMessage('목차 확인 중',work.title || work.domain);
   el('see-book').hidden=false;
@@ -112,7 +114,7 @@ export async function openBook(work, onSave, onAuthor) {
     book.summary = info.description || reply.work.summary || '';
     book.total = info.total;
     book.lastPath = info.last_path;
-    if (work.domain==='ixdzs.tw' && book.lastPath) {
+    if (book.work.domain==='ixdzs.tw' && book.lastPath) {
       // 이 출처만 공개 주소의 번호가 1부터 연속이라는 점을 엔진에서 검증한다.
       const end = book.lastPath.match(/\/p([1-9]\d*)\.html$/);
       if (end) book.total=Number(end[1]);
@@ -120,7 +122,8 @@ export async function openBook(work, onSave, onAuthor) {
     // 목차 위에서는 원문 작품 소개로 이동한다. 파일 받기나 저장 대기열은 시작하지 않는다.
     const pageUrl=reply.bookPage || book.work.url;
     link('book-link',pageUrl,work.domain);
-    if (catalog.sites.find(s=>s.id===work.domain)?.txtMenu) {
+    if (source?.txtMenu || book.external) {
+      el('toc-book-page').title=book.external ? '작품 페이지를 새 탭에서 엽니다' : '원문 사이트에서 TXT 다운로드 메뉴와 이용 조건을 확인하세요';
       link('toc-book-page',pageUrl,work.domain);
       el('toc-book-page').hidden=false;
     }
@@ -132,7 +135,7 @@ export async function openBook(work, onSave, onAuthor) {
     translateButton.disabled = translateButton.hidden = false;
     book.status = info.notice || '';
     if (!info.chapters.length && !info.more) {
-      book.status ||= catalog.sites.find(s=>s.id===work.domain).kind==='official'
+      book.status ||= source.kind==='official'
         ? '작품 정보 확인 완료 · 회차는 공식 연재처에서 확인하세요.' : '확인된 공개 회차가 없습니다.';
       el('book-status').textContent = book.status;
       tocMessage('공개 목차가 없습니다', '작품 정보에서 원문 페이지를 열어 보세요.');
@@ -140,7 +143,7 @@ export async function openBook(work, onSave, onAuthor) {
       return;
     }
     el('book-status').textContent='';
-    el('chapter-work').textContent=book.work.title;
+    el('chapter-work').textContent=(work.domain==='ixdzs8.com'?'번체판 · ':'')+book.work.title;
     append(book,info);
     el('toc-empty').hidden=true;
     el('reader').hidden=false;
@@ -159,7 +162,7 @@ export async function openBook(work, onSave, onAuthor) {
 }
 
 function counts(book) {
-  el('toc-count').textContent = book.rows.length+'회';
+  el('toc-count').textContent = (book.external && !book.complete?'일부 · ':'')+book.rows.length+'회';
   el('checked-count').textContent = book.checked.size+'회 선택';
   el('check-all').disabled = !book.complete;
   el('uncheck').disabled = el('save').disabled = book.checked.size===0;
@@ -205,6 +208,24 @@ function append(book, info) {
     book.seen.add(row.id);
     book.links.add(row.url);
     const line = document.createElement('div');
+    if (book.external) {
+      const site=book.external;
+      const destination=new URL(row.url);
+      const match=destination.pathname.match(new RegExp(site.chapterPattern));
+      const key=new URL(book.work.url).pathname.match(/\d+/)?.[0];
+      if (destination.protocol!=='https:' || destination.username || destination.password || destination.port ||
+          !site.hosts.includes(destination.hostname) || destination.search || destination.hash || !match || key!==match[1])
+        throw Error('선택한 작품의 원문 회차 주소를 확인할 수 없습니다.');
+      const anchor=document.createElement('a');
+      anchor.href=destination.href;
+      anchor.target='_blank';
+      anchor.rel='noopener noreferrer';
+      anchor.textContent=row.title;
+      anchor.title='원문을 새 탭에서 열기';
+      line.append(anchor);
+      nodes.append(line);
+      continue;
+    }
     const check = document.createElement('input');
     check.type = 'checkbox';
     check.setAttribute('aria-label',number+'번 '+row.title+' 선택');
@@ -239,6 +260,14 @@ function append(book, info) {
     book.status='원문에서 나눈 절(节) 단위입니다. 한 절에 여러 장이 포함될 수 있습니다.';
   if (!book.status && book.complete && book.work.domain==='m.xncwxw.net')
     book.status='원문 목차에 있는 항목만 표시합니다. 왼쪽 순번과 원문 회차 번호가 다를 수 있습니다.';
+  if (book.external) {
+    book.status=[info.notice,'회차를 선택하면 원문을 새 탭에서 엽니다.'].filter(Boolean).join(' ');
+    if (book.complete && book.work.domain==='xsw.tw') {
+      const nums=book.rows.map(r=>Number(r.title.match(/^第\s*(\d+)\s*章/)?.[1]));
+      const gap=nums.findIndex((n,i)=>i>0 && n>nums[i-1]+1);
+      if (gap>0) book.status='원문 목차가 '+nums[gap-1]+'장에서 '+nums[gap]+'장으로 건너뜁니다. '+book.status;
+    }
+  }
   el('toc-status').textContent=book.status;
   el('more').hidden=!cursor;
   el('more').disabled=false;

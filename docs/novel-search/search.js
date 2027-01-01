@@ -1,9 +1,9 @@
 // 기존 링크 전용 목록이 브라우저에 남아 있어도 검색 경로가 포함된 목록을 읽는다.
-import {catalog} from './catalog-088.js?v=089-12';
+import {catalog} from './catalog-088.js?v=089-13';
 
-import {connected, local, read, quotaWait, prepareSearch} from './client.js?v=089-12';
-import {openBook, closeBook, showPane, syncBookAuthor} from './reader.js?v=089-12';
-import {initQueue} from './downloads.js?v=089-12';
+import {connected, activeSites, read, quotaWait, prepareSearch} from './client.js?v=089-13';
+import {openBook, closeBook, showPane, syncBookAuthor} from './reader.js?v=089-13';
+import {initQueue} from './downloads.js?v=089-13';
 
 const pageSize = 20;
 const byId = id => document.getElementById(id);
@@ -38,11 +38,7 @@ function detectRegion(title) {
 
 const collator = new Intl.Collator('ko');
 
-// 운영 중계기에 사람 확인을 요청하는 출처는 외부 제목 링크만 제공한다.
-// 로컬판에서는 공개 검색이 가능한 경우에만 결과와 작가를 직접 표시한다.
-const sites = catalog.sites.map(site => !local && ['docln.sbs','twkan.com'].includes(site.id) ? {
-  ...site,route:'manual',note:'사람 확인이 필요한 사이트입니다. 검색 내역에서 사이트 이름을 눌러 제목을 직접 검색하세요.'
-} : site).sort((left, right) => {
+const sites = [...activeSites].sort((left, right) => {
   const kindOrder = Number(left.kind !== 'official') - Number(right.kind !== 'official');
   const language = regionOrder(left.region) - regionOrder(right.region);
   return kindOrder || language || collator.compare(left.name, right.name) || collator.compare(left.id, right.id);
@@ -86,6 +82,12 @@ function regionOrder(name) {
 function sourceLabel(site) {
   return site.name + '(' + site.native + ') ' + site.id;
 }
+function companionToc(site, url) {
+  if (site.id==='twkan.com') return url.replace(/\.html$/, '/index.html');
+  if (site.id==='www.quanben.io') return url+'list.html';
+  if (site.id==='novel543.com') return url+'/dir';
+  return null;
+}
 function pageAddress(url, site) {
   const value=permittedAddress(url,site);
   if (!site.pageOnly || !value || !site.workPattern) return null;
@@ -116,6 +118,11 @@ function permittedAddress(value, site) {
 }
 
 function searchAddress(site, term) {
+  if (site.externalIndex && term) {
+    const index=new URL('https://www.google.com/search');
+    index.searchParams.set('q','site:'+site.id+' '+term);
+    return index.href;
+  }
   if (!site.searchTemplate || !term) return null;
   try {
     return permittedAddress(site.searchTemplate.replaceAll('{query}', encodeURIComponent(term)), site);
@@ -127,7 +134,7 @@ function searchAddress(site, term) {
 function sourceAction(site) {
   if (originalAddress?.siteId === site.id) return {url: originalAddress.url, label: '원문 열기'};
   const address = searchAddress(site, searchTerm);
-  if (address) return {url: address, label: '제목 검색'};
+  if (address) return {url: address, label: site.externalIndex?'Google에서 찾기':'제목 검색'};
   return {url: permittedAddress(site.home, site), label: '사이트 열기'};
 }
 
@@ -145,13 +152,11 @@ function setLink(link, action, suffix = '') {
 // 수동 범위는 자동 감지보다 우선한다. 베트남어 번역 전용 사이트는 중국어 검색에 섞지 않는다.
 function searchSites(title) {
   const mode = scope.value;
-  // 성인용 작품을 포함하는 출처는 개별 선택한 경우에만 검색어를 전송한다.
   if (siteById.has(mode)) return [siteById.get(mode)];
-  const automatic = (mode === 'custom' ? matchingSites() : sites).filter(s=>!s.selectOnly);
-  if (mode === 'custom') return automatic;
+  if (mode === 'custom') return matchingSites();
   const region = mode === 'auto' ? detectRegion(title) : regions.get(mode);
-  if (!region) return automatic;
-  return automatic.filter(s => s.region === region ||
+  if (!region) return sites;
+  return sites.filter(s => s.region === region ||
     (mode === 'auto' && region === '중어권' && s.region === '베트남권' && s.rawChinese));
 }
 
@@ -163,7 +168,7 @@ function matchingSites() {
     if (routeFilter.value === 'search' && (site.listOnly || site.route==='manual')) return false;
     if (routeFilter.value === 'readable' && !readable(site)) return false;
     if (routeFilter.value === 'menu' && !(readable(site) && site.txtMenu)) return false;
-    if (routeFilter.value === 'page' && !site.pageOnly) return false;
+    if (routeFilter.value === 'page' && !site.pageOnly && !site.externalToc) return false;
     if (routeFilter.value === 'home' && !site.listOnly) return false;
     return true;
   });
@@ -215,6 +220,8 @@ function renderDetail() {
   homeLink.hidden = Boolean(action.url === home || !home);
   if (originalAddress?.siteId === site.id) {
     byId('source-link-hint').textContent = '입력한 등록 출처의 HTTPS 주소로 직접 이동합니다.';
+  } else if (site.externalIndex) {
+    byId('source-link-hint').textContent = '제목을 입력하면 Google에서 이 출처만 검색할 수 있습니다.';
   } else if (site.searchTemplate && searchTerm) {
     byId('source-link-hint').textContent = '현재 입력한 제목으로 해당 사이트의 검색 화면을 엽니다.';
   } else if (site.searchTemplate) {
@@ -222,9 +229,9 @@ function renderDetail() {
   } else {
     byId('source-link-hint').textContent = '사이트에서 직접 작품 제목을 검색할 수 있습니다.';
   }
-  cap('cap-link', site.searchTemplate ? '연결 지원' : '사이트 열기', Boolean(site.searchTemplate));
+  cap('cap-link', site.externalIndex ? 'Google 검색' : site.searchTemplate ? '연결 지원' : '사이트 열기', Boolean(site.searchTemplate || site.externalIndex));
   cap('cap-search', site.route==='manual' ? '제목 검색 링크' : site.listOnly ? '공개 목록 안에서 검색' : '사이트 제목 검색', site.route === 'search');
-  cap('cap-preview', readable(site) ? '공개 회차' : '작품 정보', readable(site));
+  cap('cap-preview', site.externalToc ? '목차 · 원문 열기' : readable(site) ? '공개 회차' : '작품 정보', readable(site));
   cap('cap-download', readable(site) ? (site.txtMenu ? '공개 회차 · 원문 TXT 메뉴' : '공개 회차') : '원문 사이트 이용', readable(site));
   byId('source-availability').textContent = (site.note ? site.note.trim().replace(/[.]?$/,'. ') : '') +
     (connected ? '사이트의 자동 조회 제한과 사람 확인 여부에 따라 달라질 수 있습니다.' : '검색 서버 연결 전 · 원문 링크만 이용할 수 있습니다.');
@@ -240,8 +247,10 @@ function createSourceRow(site) {
   const labels = element('span', 'row-labels');
   labels.append(element('span', '', kindLabel(site)), element('span', '', regionLabel(site.region)));
   if(site.route==='manual') labels.append(element('span','link-tag','직접 검색 ↗'));
+  else if(site.externalToc) labels.append(element('span','link-tag','목차 · 원문 ↗'));
   else if(site.pageOnly) labels.append(element('span','link-tag','작품 페이지 ↗'));
   else if(site.txtMenu) labels.append(element('span','menu-tag','TXT 메뉴'));
+  if(site.adultContent) labels.append(element('span','','성인 작품 포함'));
   if(site.listOnly) labels.append(element('span','','공개 목록'));
   select.append(labels);
   select.addEventListener('click', () => showDetail(site.id, true));
@@ -295,18 +304,23 @@ function renderList() {
 
 function parseAddress(raw) {
   const first = raw.split(/[/?#]/, 1)[0].toLowerCase();
-  const bareHost = first==='oop.tw' || sites.some(site => site.hosts.includes(first));
+  const aliases = new Map([['oop.tw','www.oop.tw'],['quanben.io','www.quanben.io'],
+    ['69shuba.com','www.69shuba.com'],['bilinovel.net','www.bilinovel.net'],['xsw.tw','www.xsw.tw']]);
+  const bareHost = aliases.has(first) || sites.some(site => site.hosts.includes(first));
   const explicitAddress = /^(?:[a-z][a-z0-9+.-]*:\/\/|https?:|javascript:|data:|file:|\/\/)/i.test(raw);
   if (!explicitAddress && !bareHost) return {isAddress: false};
   try {
     const url = new URL(bareHost ? 'https://' + raw : raw);
+    if (aliases.has(url.hostname)) url.hostname=aliases.get(url.hostname);
     const site = sites.find(item => item.id === url.hostname) ?? sites.find(item => item.hosts.includes(url.hostname));
-    // OOP의 대표 주소는 www로 연결된다. 직접 입력도 실제 작품 경로만 새 탭으로 연다.
-    if (site?.id==='oop.tw' && url.hostname==='oop.tw') url.hostname='www.oop.tw';
     // 대만소설망 원문 목차를 붙여 넣으면 같은 번호의 작품과 목차를 함께 표시한다.
     if (site?.id==='twkan.com' && /^\/book\/\d{1,12}\/index\.html$/.test(url.pathname)) {
       url.pathname=url.pathname.replace('/index.html','.html');
     }
+    if (site?.id==='novel543.com') url.pathname=url.pathname.replace(/^(\/\d+)\/(?:dir\/?)?$/, '$1');
+    if (site?.id==='www.quanben.io') url.pathname=url.pathname.replace(/\/list\.html$/, '/');
+    if (site?.id==='bilinovel.net') url.pathname=url.pathname.replace(/^(\/novel\/\d+)\/catalog$/, '$1.html');
+    if (site?.id==='69shuba.com') url.pathname=url.pathname.replace(/^(\/book\/\d+)\/$/, '$1.htm');
     const allowed = site && permittedAddress(url.href, site);
     if (allowed) return {isAddress: true, siteId: site.id, url: allowed};
   } catch {
@@ -395,7 +409,7 @@ for (const s of sites) {
     group.label = kindLabel(s) + ' · ' + regionLabel(s.region);
     scope.append(group);
   }
-  const option=new Option(s.name+(s.selectOnly?' · 개별 선택 · 성인 포함':s.route==='manual'?' · 직접 검색 ↗':s.pageOnly?' · 작품 페이지 ↗':s.listOnly?' · 공개 목록':''), s.id);
+  const option=new Option(s.name+(s.adultContent?' · 성인 작품 포함 ↗':s.route==='manual'?' · 직접 검색 ↗':s.externalToc?' · 목차 · 원문 ↗':s.pageOnly?' · 작품 페이지 ↗':s.listOnly?' · 공개 목록':''), s.id);
   option.title=sourceLabel(s);
   group.append(option);
 }
@@ -439,7 +453,7 @@ form.addEventListener('submit', event => {
       works=[{title,domain:site.id,url,via:'작품 주소 입력'}];
       drawWorks();
       byId('result-count').textContent='1';
-      showStatus(site.id==='twkan.com' ? '작품 페이지와 원문 목차를 새 탭에서 열 수 있습니다.' : site.txtMenu ? '검색 결과에서 작품 페이지를 열어 TXT 메뉴를 확인하세요.' : '검색 결과에서 작품 페이지를 열어 확인하세요.');
+      showStatus(companionToc(site,url) ? '작품 페이지와 원문 목차를 새 탭에서 열 수 있습니다.' : site.txtMenu ? '검색 결과에서 작품 페이지를 열어 TXT 메뉴를 확인하세요.' : '검색 결과에서 작품 페이지를 열어 확인하세요.');
       return;
     }
     if (!connected) registry.showModal();
@@ -652,7 +666,7 @@ function drawWorks() {
     // TXT 메뉴를 직접 확인할 때는 실제 링크를 쓴다. 새 탭에서 열고 현재 검색과 저장 작업을 유지한다.
     const link=site.pageOnly;
     const menu=site.txtMenu && !link;
-    const btn=element(link?'a':'button',link?'work-external':menu?'work-menu':'');
+    const btn=element(link?'a':'button',link||site.externalToc?'work-external':menu?'work-menu':'');
     if (link) {
       const href=pageAddress(work.url,site);
       if (!href) continue;
@@ -670,11 +684,12 @@ function drawWorks() {
     }
     btn.dataset.work=work.url;
     const meta=element('span','work-meta');
-    const badge=link ? element('span','link-tag','작품 페이지 ↗')
+    const badge=site.externalToc ? element('span','link-tag','목차 · 원문 ↗')
+                     : link ? element('span','link-tag','작품 페이지 ↗')
                      : menu ? element('span','menu-tag','본문 + TXT 메뉴')
                      : element('span',site.kind==='official'?'official':'mirror',site.kind==='official'?'공식':'본문');
     meta.append(badge,element('span','work-site',sourceLabel(site)));
-    const help=site.originalTitle?'원제 검색 · 원문 사이트에서 확인':site.txtMenu?'원문 사이트의 TXT 메뉴 확인':'원문 사이트에서 읽기';
+    const help=site.adultContent?'성인 작품 포함 · 원문 사이트에서 확인':site.originalTitle?'원제 검색 · 원문 사이트에서 확인':site.txtMenu?'원문 사이트의 TXT 메뉴 확인':'원문 사이트에서 읽기';
     btn.dataset.sourceInfo=[sourceLabel(site),link?help+' · 새 탭에서 열기':menu?'공개 본문 읽기 · 목차에서 사이트 TXT 메뉴 열기':work.via].filter(Boolean).join(' · ');
     const heading=element('span','work-heading');
     const title=element('strong','work-title',work.title);
@@ -685,7 +700,7 @@ function drawWorks() {
     authorRows.set(work,btn);
     paintAuthor(work);
     // 주소만 받은 링크는 작가 정보가 없다는 의미가 아니므로 조회한 것처럼 표시하지 않는다.
-    if (site.id==='twkan.com' && work.via==='작품 주소 입력') {
+    if (link && work.via==='작품 주소 입력') {
       author.remove();
       btn.title=work.title+' · '+btn.dataset.sourceInfo;
     }
@@ -693,13 +708,14 @@ function drawWorks() {
       resultWorks.set(btn,work);
       authorObserver.observe(btn);
     }
-    const extra=[site.originalTitle && work.via?.split(' · ')[1],work.episodes && work.episodes+'회',link && site.id!=='twkan.com' && help].filter(Boolean);
+    const extra=[site.originalTitle && work.via?.split(' · ')[1],work.episodes && work.episodes+'회',link && !companionToc(site,btn.href) && help].filter(Boolean);
     if (extra.length) btn.append(element('span','work-extra',extra.join(' · ')));
-    if (site.id==='twkan.com' && link) {
+    const directory=link && companionToc(site,btn.href);
+    if (directory) {
       // 검증된 작품 번호로 원문 목차 링크만 만든다. 목차를 검색 서버로 요청하지 않는다.
       const pair=element('div','work-taiwan');
       const toc=element('a','work-external work-toc-link');
-      setLink(toc,{url:btn.href.replace(/\.html$/, '/index.html'),label:'원문 목차'});
+      setLink(toc,{url:directory,label:'원문 목차'});
       toc.setAttribute('aria-label',work.title+' 원문 목차 · 새 탭에서 열기');
       pair.append(btn,toc);
       items.append(pair);
@@ -789,9 +805,8 @@ function manualLookups(title,region) {
   const include=lang=>mode==='' || mode===lang || (mode==='auto' && region===regions.get(lang));
   const sources=[];
   if (include('lang-zh')) sources.push(
-    ['소설543','小說543','novel543.com'], ['전본소설망 간체','全本小说网','www.quanben.io'],
     ['전본소설망 번체','全本小說網','big5.quanben.io'], ['반하소설','半夏小說','www.xbanxia.cc'],
-    ['69서바','69书吧','www.69shuba.com'], ['필취각중문망','笔趣阁中文网','xbiquge.cc']);
+    ['필취각중문망','笔趣阁中文网','xbiquge.cc']);
   if (include('lang-vi')) sources.push(['위키CV','WikiCV','wikicv.org'],['엑스쭈옌','XTruyen','xtruyen.vn']);
   if (include('lang-en')) sources.push(
     ['팬엠티엘','FanMTL','www.fanmtl.com'], ['팬픽션','FanFiction','www.fanfiction.net'],
@@ -830,11 +845,12 @@ async function searchWorks(value,selected) {
   const controller = activeSearch = new AbortController();
   const signal = controller.signal;
   const ranks = new Map();
+  const editions = new WeakMap();
   // 응답 대기가 긴 출처를 먼저 시작한다. 같은 사이트에 대한 요청 간격은 client.js에서 계속 지킨다.
   const priority = s => s.id==='ttks.tw' || s.id==='novelfull.net' ? 0 : s.listOnly ? 2 : 1;
   const queue = selected.filter(site=>site.route==='search').sort((a,b)=>priority(a)-priority(b));
   for (const site of selected) {
-    if (site.route!=='search') receipt(site,site.route==='manual' ? '원문 사이트에서 직접 확인' : '작품 주소를 입력하세요.');
+    if (site.route!=='search') receipt(site,site.externalIndex ? 'Google에서 이 사이트만 검색' : site.route==='manual' ? '원문 사이트에서 직접 확인' : '작품 주소를 입력하세요.');
   }
   showPane('results');
   byId('receipts-open').hidden=false;
@@ -844,7 +860,7 @@ async function searchWorks(value,selected) {
   if (!queue.length && selected.length===1 && selected[0].route==='manual') {
     const site=selected[0];
     const direct=element('a','button primary');
-    setLink(direct,{url:searchAddress(site,value),label:site.name+'에서 제목 검색'});
+    setLink(direct,{url:searchAddress(site,value),label:site.externalIndex?'Google에서 '+site.name+' 검색':site.name+'에서 제목 검색'});
     byId('result-message').textContent=sourceLabel(site);
     byId('result-hint').replaceChildren(direct);
     if (site.id==='twkan.com') {
@@ -912,9 +928,15 @@ async function searchWorks(value,selected) {
           const missing = new Set(update.missingAuthors);
           for (const entry of found) {
             ranks.set(entry.url, update.ranks?.[entry.url] ?? 3);
-            if ((site.readable || (site.pageOnly && site.txtMenu)) && missing.has(entry.url)) pendingAuthors.add(entry);
+            if ((site.readable || site.externalToc || (site.pageOnly && site.txtMenu)) && missing.has(entry.url)) pendingAuthors.add(entry);
           }
-          works.push(...found);
+          for (const entry of found) {
+            // 두 언어판에 같은 번호와 제목이 함께 공개된 작품은 먼저 표시한 행만 유지한다.
+            const edition=update.editions?.[entry.url];
+            if (edition && works.some(w=>editions.get(w)===edition)) continue;
+            if (edition) editions.set(entry,edition);
+            works.push(entry);
+          }
           works.sort((a,b)=>Number(siteById.get(a.domain).kind==='mirror')-
             Number(siteById.get(b.domain).kind==='mirror') ||
             ranks.get(a.url)-ranks.get(b.url) ||
@@ -973,7 +995,7 @@ byId('close-book').addEventListener('click',()=>{
 });
 
 // 출처와 내역은 독서 영역을 밀어내지 않도록 별도 대화상자에서 표시한다.
-byId('receipt-note').textContent='‘베트남 원제 검색’은 상딱비엣(Sáng Tác Việt) sangtacviet.vip에서 같은 제목을 새 탭으로 찾습니다. 본문 언어와 로그인 조건은 작품별로 확인하세요. ‘목록에 없음’은 공개 목록에서 찾지 못한 경우입니다. 해당 사이트에 작품이 있을 수 있습니다. ‘본문’과 ‘본문 + TXT 메뉴’는 모두 웹 도구에서 TXT 저장을 지원합니다. 보라색은 목차 위에 원문 링크가 있습니다. 원문 사이트의 TXT 제공 여부와 로그인 조건은 작품마다 다릅니다. 청록색 ‘작품 페이지 ↗’는 원문 사이트를 새 탭으로 엽니다. 목록 밖의 작품은 작품 주소로 확인하세요. 출처 이름을 누르면 해당 사이트가 열립니다.';
+byId('receipt-note').textContent='‘베트남 원제 검색’은 상딱비엣(Sáng Tác Việt) sangtacviet.vip에서 같은 제목을 새 탭으로 찾습니다. 본문 언어와 로그인 조건은 작품별로 확인하세요. ‘목록에 없음’은 공개 목록에서 찾지 못한 경우입니다. 해당 사이트에 작품이 있을 수 있습니다. ‘본문’과 ‘본문 + TXT 메뉴’는 모두 웹 도구에서 TXT 저장을 지원합니다. 보라색은 목차 위에 원문 링크가 있습니다. 원문 사이트의 TXT 제공 여부와 로그인 조건은 작품마다 다릅니다. 청록색 ‘작품 페이지 ↗’는 원문 사이트를 새 탭으로 엽니다. ‘목차 · 원문 ↗’에서는 회차를 누르면 원문이 열립니다. 목록 밖의 작품은 작품 주소로 확인하세요. 출처 이름을 누르면 해당 사이트가 열립니다.';
 byId('receipts-open').onclick=()=>receipts.showModal();
 byId('sources-open').onclick=()=>{showList();registry.showModal();};
 for(const btn of document.querySelectorAll('[data-close]'))btn.onclick=()=>btn.closest('dialog').close();

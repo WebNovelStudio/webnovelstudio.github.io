@@ -3,7 +3,7 @@ import json
 import re
 from html import unescape
 from urllib.parse import urljoin, urlsplit
-from public_documents import Page, matching, plain_text
+from public_documents import Page, locate, matching, plain_text
 import search_sources as ss
 
 
@@ -95,6 +95,8 @@ def _meta(page):
 
 def profile_author(domain,page):
     # 직접 주소로 연 경우에도 작품 정보의 명시적인 작가 표기만 사용한다.
+    if domain=='xsw.tw':
+        return _name(plain_text(locate(page,'h1')).partition('作者：')[2])
     selector={'sjks88.com':'div.autor2','m.xncwxw.net':'p.p1'}.get(domain)
     if not selector:
         return ''
@@ -222,7 +224,7 @@ def lookup(domain,work,peers=()):
     if work.get('domain')!=domain:
         return ''
     if domain in mirrors.ROUTES:
-        if (not mirrors.ROUTES[domain].body and domain not in LINK_ONLY) or not mirrors._key(domain,url):
+        if (not mirrors.ROUTES[domain].body and domain not in LINK_ONLY and domain not in mirrors.CATALOGS) or not mirrors._key(domain,url):
             return ''
     elif domain in ss.OFFICIAL or ss._work_url(url,domain)!=url:
         return ''

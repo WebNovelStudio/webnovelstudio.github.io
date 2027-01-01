@@ -11,7 +11,7 @@ import chapter_sources as cs
 import search_sources as ss
 from chapter_integrity import validate_episode
 from public_documents import Page, chapter_text, locate, matching, plain_text, require_document_order
-from web_sources import collect_titles, title_rank
+from web_sources import collect_titles, title_rank, _feed
 from mirror_routes import ROUTES, FAMILY, ARTICLES, local, origin
 
 
@@ -82,7 +82,56 @@ def _cards(domain,page,address):
     return tuple(found.values())
 
 
-def _titles(domain, page, address):
+CATALOGS={'bilinovel.net','xsw.tw','ixdzs8.com'}
+
+
+def _xsw_links(box,address,key):
+    for url,title in _links(box,address):
+        if not title or not local(url,'xsw.tw') or '?' in url:
+            continue
+        match=re.fullmatch(ROUTES['xsw.tw'].episode,urlsplit(url).path)
+        if match and match[1]==key:
+            yield url,title
+
+
+def _listed(domain,page,address,latest):
+    # 카드 전체 텍스트에는 순위·완결 상태·소개 등이 섞인다. 제목과 필명 영역을 분리한다.
+    def text(box,selector):
+        return ss.normalized(plain_text(next(matching(box.nodes(),selector),None)))
+    if domain=='xsw.tw':
+        for box in matching(page.root.nodes(),'div.title'):
+            heading=next(matching(box.nodes(),'h2'),None)
+            if heading:
+                for url,title in _links(heading,address):
+                    if latest is not None and box.parent and box.parent.has_class('info'):
+                        links=list(_xsw_links(box.parent,address,_key(domain,url)))
+                        if len(links)==1:
+                            latest[url]=links[0]
+                    yield url,title,text(box,'span')
+        return
+    for a in matching(page.root.nodes(),'a'):
+        url=urljoin(address,a.attrs.get('href') or '')
+        if not _key(domain,url):
+            continue
+        if domain=='bilinovel.net':
+            yield url,text(a,'figcaption') or text(a,'h4.book-title'),text(a,'p.module-slide-author') or text(a,'span.book-author')
+        elif domain=='69shuba.com':
+            if a.parent and a.parent.tag=='h3':
+                yield url,plain_text(a),''
+            else:
+                yield url,text(a,'h3.ranktit'),''
+        elif a.attrs.get('title') and (a.has_class('rise-name') or a.parent and a.parent.tag=='h3'):
+            yield url,a.attrs['title'],''
+
+
+def _titles(domain, page, address, latest=None):
+    if domain in CATALOGS or domain=='69shuba.com':
+        titles={}
+        for url,title,author in _listed(domain,page,address,latest):
+            title=ss.normalized(title)
+            if _key(domain,url) and 0<len(title)<=300:
+                titles.setdefault(url,ss.Work(title,url,domain,'사이트 공개 검색',author=bylines._name(author)))
+        return tuple(titles.values())
     if (domain=='alicesw.com' or domain=='sjks88.com' and '/e/search/' in address or
             domain=='m.xncwxw.net' and address.endswith('/s.php')):
         return _cards(domain,page,address)
@@ -274,6 +323,7 @@ def search(domain, query):
     if domain == 'sangtacviet.vip':
         return _vietnamese_titles(domain,query)
     r=ROUTES[domain]
+    latest={}
 
     def find(term):
         request=origin(domain)+r.search.replace('{query}',quote(term,safe=''))
@@ -292,11 +342,11 @@ def search(domain, query):
         direct=_name(page,domain) if _key(domain,address) else ''
         if direct and ss.matches(direct,term):
             return [ss.Work(direct,address,domain,'사이트 공개 검색')]
-        return [w for w in _titles(domain,page,address) if ss.matches(w.title,term)]
+        return [w for w in _titles(domain,page,address,latest) if ss.matches(w.title,term)]
 
     failure=None
     try:
-        matches = collect_titles(query, find, domain in ('sto55.com','jpxs123.com'),
+        matches = collect_titles(query, find, domain in ('sto55.com','jpxs123.com','xsw.tw'),
                                  lambda w: _key(domain, w.url) or w.url) if r.search else []
     except HTTPError as error:
         # 같은 형식의 공개 작품 목록도 제공하는 출처만 사용한다. 실패한 검색을 0건으로 바꾸지 않는다.
@@ -307,11 +357,19 @@ def search(domain, query):
         failure=error
     # 검색 메뉴가 비로그인으로 열리지 않는 사이트와 검색 결과가 비어 있는 경우에만 공개 목록을 이용한다.
     limited=not matches
-    if domain=='alicesw.com':
+    if domain in ('alicesw.com','xsw.tw'):
         limited=False  # 작품 목록·본문을 별도 요청하지 않는다.
     if limited:
         matches=[replace(w,via='공개 작품 목록') for w in _home(domain,int(monotonic()//600))
                  if ss.matches(w.title,query)]
+    if not matches and domain in ('69shuba.com','bilinovel.net'):
+        path='/novels/hot' if domain=='69shuba.com' else '/wenku/'
+        matches=[replace(w,via='공개 작품 목록') for w in _home(domain,int(monotonic()//600),path)
+                 if ss.matches(w.title,query)]
+    if not matches and domain=='ixdzs8.com':
+        feed=_feed(origin(domain)+'/sitemap/rss.xml',domain,int(monotonic()//600))
+        matches=list({url:ss.Work(title,url,domain,'공개 작품 목록') for url,title in feed
+                      if _key(domain,url) and len(title)<=300 and ss.matches(title,query)}.values())
     if failure and not matches:
         raise failure
     if not matches and domain=='sto66.com':
@@ -327,7 +385,11 @@ def search(domain, query):
     matches.sort(key=lambda w: title_rank(w.title, query))
     outcome='found' if matches else 'empty'
     direct='공개 작품 목록' if limited else '응답 받음'
-    return dict(works=[asdict(w) for w in matches[:60]],state=dict(
+    works=[asdict(w) for w in matches[:60]]
+    for row in works:
+        if row['url'] in latest:
+            row['latest']=latest[row['url']]
+    return dict(works=works,state=dict(
         outcome=('limited-' if limited else '')+outcome,direct_outcome='error' if failure else outcome,
         direct='제목 검색 지연 · 공개 작품 목록에서 확인' if failure else direct,
         scope='catalog' if limited else 'site'))
@@ -342,7 +404,9 @@ def _name(page,domain):
         name=plain_text(node)
         if domain=='sto66.com':
             name=name.removesuffix('章节列表')
-        if domain in FAMILY:
+        if domain=='69shuba.com':
+            name=name.removesuffix('最新章节')
+        if domain in FAMILY or domain=='xsw.tw':
             name=re.split('作者[:：]',name)[0]
     return _section_title(name) if domain=='sjks88.com' else ss.normalized(name)
 
@@ -361,7 +425,20 @@ def _catalog(work, page, address, key):
                    child.has_class('p2') and prev.tag=='p' and plain_text(prev).startswith('全部章节')),None)
     if root is None:
         raise ValueError('공개 목차를 찾을 수 없습니다.')
-    if domain in FAMILY:
+    if domain=='69shuba.com':
+        entries=list(matching(root.nodes(),'li'))
+        ordered=sorted((int(node.attrs['data-num']),i,node) for i,node in enumerate(entries)
+                       if re.fullmatch(r'[0-9]{1,8}',node.attrs.get('data-num') or ''))
+        if [n for n,_,_ in ordered]!=list(range(1,len(entries)+1)):
+            raise ValueError('원문 목차의 순번이 빠지거나 중복됐습니다.')
+        links=[pair for _,_,node in ordered for pair in _links(node,address)]
+        if len(links)!=len(entries) or any(not re.fullmatch(route.episode,urlsplit(u).path) for u,_ in links):
+            raise ValueError('회차별 본문 주소를 확인하지 못했습니다.')
+    elif domain=='bilinovel.net':
+        # 권 제목의 vol_ 링크는 회차가 아니다.
+        links=((urljoin(address,a.attrs.get('href') or ''),ss.normalized(plain_text(a)))
+               for a in matching(root.nodes(),'a.chapter-li-a'))
+    elif domain in FAMILY:
         # 상단 12회 미리보기와 TXT 다운로드 링크가 같은 목록에 있다.
         # 전체 목차 표시 다음의 회차만 사용해 이중 저장을 막는다.
         anchor=next((node for node in matching(root.nodes(),'dt') if '正文' in plain_text(node)),None)
@@ -533,10 +610,46 @@ def _rows(work,page,address,key,offset=0,previous=None):
     return items,more
 
 
-def overview(work,key):
+def _xsw_partial(work,key,latest,profile=None):
+    # 전체 목차가 404인 작품은 소개에 공개된 최신순 목록만 역순으로 보여 준다.
+    # 작품 페이지도 비어 있다면 검색 카드 자체에 있는 최신 회차 하나만 쓴다.
+    box=locate(profile,'div.book_newchap') if profile else None
+    links=list(_xsw_links(box,work.url,key)) if box else []
+    if links:
+        links.reverse()
+        note=f'전체 목차를 열 수 없어 작품 소개의 최근 {len(links)}개 항목만 표시합니다.'
+    elif latest:
+        url,title=latest
+        match=re.fullmatch(ROUTES['xsw.tw'].episode,urlsplit(url).path)
+        if not (title and match and match[1]==key and local(url,work.domain) and '?' not in url):
+            raise ValueError('현재 작품과 일치하는 최신 회차 링크가 없습니다.')
+        links=[(url,title)]
+        note='원문을 불러올 수 없어 검색 결과의 최신 회차만 표시합니다.'
+    else:
+        raise ValueError('원문 목차를 열 수 없습니다. 제목 검색으로 최근 회차를 확인하세요.')
+    rows=tuple(cs._chapter(u,t,n) for n,(u,t) in enumerate(links,1))
+    info=cs.Overview(work.title,work.author,work.summary,rows,complete=False,notice=note)
+    return dict(work=asdict(work),bookPage=work.url,info=asdict(info))
+
+
+def _profile(domain,url):
+    try:
+        page=_document(domain,url)
+    except HTTPError as exc:
+        if domain=='xsw.tw' and exc.code in (404,410):
+            return None
+        raise
+    if domain=='xsw.tw' and plain_text(page.root).strip()=='info err.':
+        return None
+    return page
+
+
+def overview(work,key,latest=None):
     domain=work.domain
     r=ROUTES[domain]
-    page=_document(domain,work.url)
+    page=_profile(domain,work.url)
+    if page is None:
+        return _xsw_partial(work,key,latest)
     name=_name(page,domain)
     if not name or (work.title and ss.title_key(work.title)!=ss.title_key(name)):
         raise ValueError('검색된 제목과 작품 페이지가 일치하지 않습니다.')
@@ -552,8 +665,13 @@ def overview(work,key):
         address=next((u for u,t in _links(page.root,address) if _key(domain,u)==key
                       and re.fullmatch(r.contents,urlsplit(u).path)),None)
         if not address:
+            if domain=='xsw.tw':
+                return _xsw_partial(work,key,latest,page)
             raise ValueError('작품과 일치하는 목차 링크가 없습니다.')
-        page=_document(domain,address)
+        contents=_profile(domain,address)
+        if contents is None:
+            return _xsw_partial(work,key,latest,page)
+        page=contents
         if ss.title_key(_name(page,domain))!=ss.title_key(work.title):
             raise ValueError('목차가 다른 작품으로 연결됩니다.')
     rows,more=_rows(work,page,address,key)
@@ -599,6 +717,10 @@ def _body(page,domain,has_next):
     if domain=='truyenyy.online':
         for node in matching(box.nodes(),'span.hidden'):
             node.attrs['hidden']=''
+    if domain=='69shuba.com':
+        box.children=[x for x in box.children if isinstance(x,str) or not
+                      (x.tag=='h1' or x.attrs.get('id')=='txtright' or
+                       any(x.has_class(c) for c in ('txtinfo','contentadv','bottom-ad')))]
     require_document_order(page,box)
     for node in list(box.nodes()):
         node.children=[part for part in node.children if isinstance(part,str) or not
@@ -881,12 +1003,14 @@ def dispatch(item,confirm=None):
     action=item['action']
     if action=='search':
         return search(d,item['query'])
-    work=ss.Work(**item['work'])
+    fields=dict(item['work'])
+    latest=fields.pop('latest',None) if d=='xsw.tw' else None
+    work=ss.Work(**fields)
     key=_key(d,work.url)
-    if not key or work.domain!=d or not ROUTES[d].body:
+    if not key or work.domain!=d or not (ROUTES[d].body or action=='open' and d in ('bilinovel.net','xsw.tw')):
         raise ValueError('해당 출처의 원문 작품 페이지에서 확인하세요.')
     if action=='open':
-        return overview(work,key)
+        return overview(work,key,latest)
     if action=='more':
         return _next(work,key,item['cursor'],item['offset'],item.get('previous'))
     if action=='chapter':

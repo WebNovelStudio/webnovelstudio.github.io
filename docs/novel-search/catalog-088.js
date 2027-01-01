@@ -1510,13 +1510,13 @@ export const catalog = {
         "www.alicesw.com"
       ],
       "route": "search",
-      "note": "성인용 작품이 포함되어 이 출처를 직접 선택한 경우에만 검색합니다. 작품은 원문 사이트에서 확인하세요.",
+      "note": "성인용 작품이 포함될 수 있습니다. 제목과 작가만 표시하며 작품은 원문 사이트에서 확인합니다.",
       "readable": false,
       "listOnly": false,
       "pageOnly": true,
       "txtMenu": false,
       "workPattern": "^/books/[0-9]{1,12}$",
-      "selectOnly": true
+      "adultContent": true
     },
     {
       "id": "oop.tw",
@@ -1555,6 +1555,135 @@ export const catalog = {
       "pageOnly": true,
       "txtMenu": false,
       "workPattern": "^/(?:xiaoshuo/[0-9]{1,12}/|booklist/[0-9]{1,12}\\.html)$"
+    },
+    {
+      "id": "69shuba.com",
+      "name": "69서바",
+      "native": "69书吧",
+      "region": "중어권",
+      "kind": "mirror",
+      "home": "https://www.69shuba.com/",
+      "searchTemplate": "",
+      "hosts": [
+        "www.69shuba.com"
+      ],
+      "route": "search",
+      "note": "공개 추천과 인기 순위에서 찾습니다. 홈페이지에서는 목차를 보고 원문에서 읽을 수 있습니다.",
+      "readable": false,
+      "listOnly": true,
+      "pageOnly": false,
+      "txtMenu": false,
+      "workPattern": "^/book/\\d+\\.htm$",
+      "externalToc": true,
+      "localRead": true,
+      "chapterPattern": "^/txt/(\\d+)/\\d+$"
+    },
+    {
+      "id": "bilinovel.net",
+      "name": "비리경소설",
+      "native": "哔哩轻小说",
+      "region": "중어권",
+      "kind": "mirror",
+      "home": "https://www.bilinovel.net/",
+      "searchTemplate": "",
+      "hosts": [
+        "www.bilinovel.net"
+      ],
+      "route": "search",
+      "note": "공개 추천과 문고 목록에서 찾습니다. 본문 일부가 누락될 수 있어 회차를 원문에서 엽니다.",
+      "readable": false,
+      "listOnly": true,
+      "pageOnly": false,
+      "txtMenu": false,
+      "workPattern": "^/novel/\\d+\\.html$",
+      "externalToc": true,
+      "chapterPattern": "^/novel/(\\d+)/\\d+\\.html$"
+    },
+    {
+      "id": "xsw.tw",
+      "name": "대만소설망 XSW",
+      "native": "台灣小說網",
+      "region": "중어권",
+      "kind": "mirror",
+      "home": "https://www.xsw.tw/",
+      "searchTemplate": "",
+      "hosts": [
+        "www.xsw.tw"
+      ],
+      "route": "search",
+      "note": "공개 목차를 확인하고 회차는 원문에서 엽니다. 전체 목차가 없으면 확인된 최근 회차만 표시합니다.",
+      "readable": false,
+      "listOnly": false,
+      "pageOnly": false,
+      "txtMenu": false,
+      "workPattern": "^/book/\\d+(?:\\.html|/)$",
+      "externalToc": true,
+      "chapterPattern": "^/book/(\\d+)/\\d+\\.html$",
+      "form": [
+        "https://www.xsw.tw/modules/article/search.php",
+        "searchkey",
+        {}
+      ]
+    },
+    {
+      "id": "ixdzs8.com",
+      "name": "애하전자서 간체",
+      "native": "爱下电子书",
+      "region": "중어권",
+      "kind": "mirror",
+      "home": "https://ixdzs8.com/",
+      "searchTemplate": "",
+      "hosts": [
+        "ixdzs8.com"
+      ],
+      "route": "search",
+      "note": "간체판 공개 목록에서 찾습니다. 원문이 지정한 번체판의 작품과 일치할 때만 번체로 읽고 저장합니다.",
+      "readable": true,
+      "listOnly": true,
+      "pageOnly": false,
+      "txtMenu": true,
+      "workPattern": "^/read/\\d+/$"
+    },
+    {
+      "id": "www.quanben.io",
+      "name": "전본소설망",
+      "native": "全本小说网",
+      "region": "중어권",
+      "kind": "mirror",
+      "home": "https://www.quanben.io/",
+      "searchTemplate": "https://www.quanben.io/index.php?c=book&a=search&keywords={query}",
+      "hosts": [
+        "www.quanben.io"
+      ],
+      "route": "search",
+      "note": "공개 검색과 전체 목차를 확인합니다.",
+      "readable": true,
+      "listOnly": false,
+      "pageOnly": false,
+      "txtMenu": false,
+      "workPattern": "^/n/[a-z0-9]+(?:-[a-z0-9]+)*/$",
+      "hostedManual": true
+    },
+    {
+      "id": "novel543.com",
+      "name": "소설543",
+      "native": "小說543",
+      "region": "중어권",
+      "kind": "mirror",
+      "home": "https://novel543.com/",
+      "searchTemplate": "",
+      "hosts": [
+        "novel543.com",
+        "www.novel543.com"
+      ],
+      "route": "manual",
+      "note": "Google에서 이 사이트의 작품을 찾습니다. 작품 주소를 입력하면 원문과 목차를 새 탭에서 열 수 있습니다.",
+      "readable": false,
+      "listOnly": false,
+      "pageOnly": true,
+      "txtMenu": false,
+      "workPattern": "^/[0-9]{1,16}$",
+      "externalIndex": true
     }
   ],
   "excluded": [
@@ -1613,10 +1742,6 @@ export const catalog = {
     {
       "id": "truyen.tamhoan.com",
       "reason": "작품 페이지 열기 · HTTP 500 반복"
-    },
-    {
-      "id": "69shuba.com",
-      "reason": "작품 페이지 열기 · Qt 브라우저 연결 실패 반복 (HTTP 응답 없음)"
     },
     {
       "id": "fanfiction.net",

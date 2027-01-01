@@ -1,10 +1,9 @@
-import {catalog} from './catalog-088.js?v=089-12';
-import {read, setIntervalFor, clearPreviews} from './client.js?v=089-12';
+import {activeSites, read, setIntervalFor, clearPreviews} from './client.js?v=089-13';
 
 const el = id=>document.getElementById(id);
 const jobs = new Map();
 // 제외한 출처에 새 요청을 보내지 않는다. 이미 보관한 본문은 그대로 내려받을 수 있다.
-const enabled = new Set(catalog.sites.filter(s=>s.readable).map(s=>s.id));
+const enabled = new Set(activeSites.filter(s=>s.readable).map(s=>s.id));
 const active = new Map();
 const intervals = new Map();
 const cards = new Map();

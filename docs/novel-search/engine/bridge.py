@@ -179,6 +179,29 @@ def _dispatch(item):
     action, domain = item['action'], item['domain']
     if action=='author':
         return dict(author=bylines.lookup(domain,item['work'],item.get('peers',())))
+    if domain=='ixdzs8.com' and action=='open':
+        # 간체판이 직접 지정한 동일 작품의 번체판만 기존 판독기로 연다.
+        source=item['work']
+        url=source['url']
+        key=mirrors._key(domain,url)
+        if not key or source['domain']!=domain:
+            raise ValueError('애하전자서 간체판 작품 주소를 확인하세요.')
+        page=mirrors._document(domain,url)
+        title=mirrors._name(page,domain)
+        author=page.meta('og:novel:author')
+        links={n.attrs.get('href') for n in mirrors.matching(page.root.nodes(),'link')
+               if n.attrs.get('rel')=='alternate' and n.attrs.get('hreflang')=='zh-Hant-TW'}
+        if links!={f'https://ixdzs.tw/read/{key}/'} or not title or (source.get('title') and
+                search.title_key(title)!=search.title_key(source['title'])):
+            raise ValueError('원문이 지정한 같은 작품의 번체판을 확인할 수 없습니다.')
+        alternate=dict(title='',domain='ixdzs.tw',url=links.pop(),via='원문이 지정한 번체판')
+        result=_dispatch(dict(item,domain='ixdzs.tw',work=alternate))
+        target=result['work']
+        if (search.title_key(title)!=search.title_key(target['title']) or author and target.get('author')
+                and search.title_key(author)!=search.title_key(target['author'])):
+            raise ValueError('간체판과 번체판의 제목 또는 작가가 다릅니다.')
+        result['bookPage']=url
+        return result
     if domain in mirrors.ROUTES:
         return mirrors.dispatch(item,confirm=_mobile_confirmation)
     row = search.SOURCE_ROWS[domain]
@@ -404,6 +427,9 @@ def dispatch(item):
                 result['missingAuthors']=bylines.fill(item['domain'],result['works'],_documents)
             except (ValueError,TypeError,IndexError,LookupError,RecursionError):
                 result['missingAuthors']=[]
+            if item['domain'] in ('ixdzs.tw','ixdzs8.com'):
+                result['editions']={w['url']:m[1]+'|'+search.title_key(w['title']) for w in result['works']
+                                    if (m:=re.search(r'/read/(\d+)/$',w['url']))}
             result['ranks'] = {w['url']: web_sources.title_rank(w['title'],item['query'])
                                for w in result['works']}
         if _source:

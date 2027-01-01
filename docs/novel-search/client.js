@@ -1,6 +1,15 @@
-import {catalog} from './catalog-088.js?v=089-12';
+import {catalog} from './catalog-088.js?v=089-13';
 // 배포 시 connect.mjs가 지정한 한 곳에만 전송한다. 주소를 검색어에서 읽지 않는다.
 export const local = ['localhost','127.0.0.1'].includes(location.hostname);
+// 연결 환경별 지원 범위를 출처 설정과 작품 화면이 함께 사용한다.
+export const activeSites = catalog.sites.map(site => {
+  if (local && site.localRead) return {...site,readable:true,externalToc:false,note:'공개 추천과 인기 순위에서 찾습니다. 이 컴퓨터에서 공개된 회차만 읽고 저장합니다.'};
+  if (!local && site.hostedManual) return {...site,route:'manual',pageOnly:true,readable:false,
+    note:'홈페이지 중계기에서 접근이 제한됩니다. 원문에서 제목을 찾거나 작품 주소를 붙여 넣으세요.'};
+  if (!local && ['docln.sbs','twkan.com'].includes(site.id)) return {...site,route:'manual',
+    note:'사람 확인이 필요한 사이트입니다. 검색 내역에서 사이트 이름을 눌러 제목을 직접 검색하세요.'};
+  return site;
+});
 const base = local ? location.origin : document.querySelector('meta[name="search-api"]').content;
 export const connected = Boolean(base);
 const tasks = new Map();
@@ -16,7 +25,7 @@ export function setIntervalFor(domain, value) {
 
 function pacing(domain) {
   if (!delays.has(domain)) delays.set(domain, {
-    last:0, manual:0, minimum:domain === 'ttks.tw' ? 10 : domain === 'docln.sbs' ? 5 : 2, until:0
+    last:0, manual:0, minimum:domain === 'ttks.tw' ? 10 : local && domain === '69shuba.com' ? 8 : domain === 'docln.sbs' ? 5 : 2, until:0
   });
   return delays.get(domain);
 }
@@ -195,7 +204,7 @@ let recognizer, idleTimer, pendingOCR=Promise.resolve();
 function recognize(bytes,language,signal) {
   signal.throwIfAborted();
   clearTimeout(idleTimer);
-  recognizer ||= new Worker(new URL('./engine/ocr/recognize.js?v=089-12',import.meta.url));
+  recognizer ||= new Worker(new URL('./engine/ocr/recognize.js?v=089-13',import.meta.url));
   return new Promise(resolve=>{
     const timer=setTimeout(stop,45000);
     function stop(){finish('',true);}
@@ -218,7 +227,7 @@ async function picture(request,task) {
   let body=new Uint8Array();
   const {signal}=task;
   try{
-    const source=catalog.sites.find(s=>s.id===site&&s.readable);
+    const source=activeSites.find(s=>s.id===site&&s.readable);
     if(!source || task.item.action!=='chapter' || site!==task.item.domain)throw Error();
     task.notify?.('본문 이미지 문자 인식 중');
     let bytes;
@@ -264,7 +273,7 @@ async function receive({data}) {
 // 워커는 최초 입력 때 한 번만 준비해 제목을 입력하는 동안 초기화 시간을 줄인다.
 export function prepareSearch() {
   if (connected && !engine) {
-    engine = new Worker(new URL('./engine/runner.js?v=089-12',import.meta.url));
+    engine = new Worker(new URL('./engine/runner.js?v=089-13',import.meta.url));
     engine.onmessage = receive;
     engine.onerror = () => {
       for (const task of tasks.values()) task.finish(null,Error('검색 엔진 파일을 확인하세요.'));

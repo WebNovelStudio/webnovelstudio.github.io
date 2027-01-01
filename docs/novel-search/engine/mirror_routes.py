@@ -109,6 +109,13 @@ ROUTES.update({
     'm.xncwxw.net': Route(r'/([0-9]{1,8}_[0-9]{1,12})/',r'/([0-9]{1,8}_[0-9]{1,12})/',
         r'/([0-9]{1,8}_[0-9]{1,12})/[0-9]{1,14}\.html','ul.p2','div#nr1',
         '/s.php','keyword',(('t','1'),),pages='xnc',prefix=''),
+    # 공개 목차 전용 출처의 회차는 사용자가 원문에서 직접 연다.
+    '69shuba.com': Route(r'/book/(\d+)\.htm',r'/book/(\d+)/',r'/txt/(\d+)/\d+','div#catalog','div.txtnav'),
+    'bilinovel.net': Route(r'/novel/(\d+)\.html',r'/novel/(\d+)/catalog',
+        r'/novel/(\d+)/\d+\.html','div#volumes',''),
+    'xsw.tw': Route(r'/book/(\d+)\.html',r'/book/(\d+)/',r'/book/(\d+)/\d+\.html',
+        'div.liebiao','','/modules/article/search.php','searchkey'),
+    'ixdzs8.com': Route(r'/read/(\d+)/',r'/read/(\d+)/','','','',prefix=''),
     # 검색 카드에 공개된 작품 주소와 필명만 표시한다.
     'alicesw.com': Route(r'/books/([0-9]{1,12})','','','','','/search?q={query}&f=title'),
     # 화문 TXT의 최근 회차와 전체 목록을 구별하고 같은 회차의 공개 분할 페이지를 연결한다.
