@@ -3,6 +3,7 @@ import re
 from dataclasses import asdict, replace
 from functools import lru_cache
 from time import monotonic
+from urllib.error import HTTPError
 from urllib.parse import urljoin, urlsplit, urlencode, quote
 
 import bylines
@@ -253,13 +254,24 @@ def search(domain, query):
             return [ss.Work(direct,address,domain,'사이트 공개 검색')]
         return [w for w in _titles(domain,page,address) if ss.matches(w.title,term)]
 
-    matches = collect_titles(query, find, domain in ('sto55.com','jpxs123.com'),
-                             lambda w: _key(domain, w.url) or w.url) if r.search else []
+    failure=None
+    try:
+        matches = collect_titles(query, find, domain in ('sto55.com','jpxs123.com'),
+                                 lambda w: _key(domain, w.url) or w.url) if r.search else []
+    except HTTPError as error:
+        # 같은 형식의 공개 작품 목록도 제공하는 출처만 사용한다. 실패한 검색을 0건으로 바꾸지 않는다.
+        if domain not in ARTICLES or error.code not in (408,500,502,503,504) or error.reason not in (
+                '외부 서비스에 연결하지 못했습니다.', '서버 연결을 확인하세요.', f'출처 응답 · HTTP {error.code}'):
+            raise
+        matches=[]
+        failure=error
     # 검색 메뉴가 비로그인으로 열리지 않는 사이트와 검색 결과가 비어 있는 경우에만 공개 목록을 이용한다.
     limited=not matches
     if limited:
         matches=[replace(w,via='공개 작품 목록') for w in _home(domain,int(monotonic()//600))
                  if ss.matches(w.title,query)]
+    if failure and not matches:
+        raise failure
     if not matches and domain=='sto66.com':
         # 공개 첫 화면과 겹치지 않는 순위 두 쪽만 보완하고, 같은 10분 안에는 목록을 재사용한다.
         for path in ('/ranking/hits/2.html','/ranking/words.html'):
@@ -272,9 +284,11 @@ def search(domain, query):
                  if ss.matches(w.title,query)]
     matches.sort(key=lambda w: title_rank(w.title, query))
     outcome='found' if matches else 'empty'
+    direct='공개 작품 목록' if limited else '응답 받음'
     return dict(works=[asdict(w) for w in matches[:60]],state=dict(
-        outcome=('limited-' if limited else '')+outcome,direct_outcome=outcome,
-        direct='공개 작품 목록' if limited else '응답 받음',scope='catalog' if limited else 'site'))
+        outcome=('limited-' if limited else '')+outcome,direct_outcome='error' if failure else outcome,
+        direct='제목 검색 지연 · 공개 작품 목록에서 확인' if failure else direct,
+        scope='catalog' if limited else 'site'))
 
 
 def _name(page,domain):
