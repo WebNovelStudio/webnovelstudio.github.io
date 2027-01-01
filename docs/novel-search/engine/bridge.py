@@ -1,5 +1,6 @@
 """0.8.8의 동기식 공개 문서 판독기를 브라우저 전용 작업자로 연결한다."""
 import io
+import time
 import hashlib
 import text_recovery as recovery
 import chapter_access
@@ -24,6 +25,8 @@ from js import simplified, traditional
 # 이미 받은 문서를 메모리에서 재생한다. 원문, URL을 코드로 평가하지 않는다.
 _sessions = {}
 _current = None
+# 다음 회차가 곧 다음 요청의 출발점인 경우, 방금 검증한 한 문서만 잠시 재사용한다.
+_tail_page = {}
 
 
 class FetchNeeded(BaseException):
@@ -101,7 +104,12 @@ def browser_catalog(page, work, address, offset):
         catalog = page.find(cls='mulu-list-2')
         if catalog is not None and catalog.tag == 'div' and not catalog.attrs.get('id'):
             catalog.attrs['id'] = 'toc-list'
-    return _mod_catalog(page, work, address, offset)
+    rows, more = _mod_catalog(page, work, address, offset)
+    if more and work.domain == 'xbiquge.info':
+        tail = mirrors.recent_tail(work, page, rows, offset)
+        if tail:
+            return rows + tail, ''
+    return rows, more
 
 
 chapters._profile_catalog = browser_catalog
@@ -222,9 +230,22 @@ def _dispatch(item):
         if isinstance(cursor, dict):
             cursor['volumes'] = tuple(cursor['volumes'])
             cursor = chapters._LnmtlCatalog(**cursor)
+        tail = (domain in ('ixdzs.tw','xbiquge.info') and item.get('previous')
+                and item.get('lastPath') and cursor == item['previous']['url'])
+        if tail:
+            ref = (cursor, None)
+            cached = _tail_page.get((domain, work.url, item['lastPath'], cursor))
+            if cached and time.monotonic() < cached[0]:
+                _current.setdefault(ref, cached[1])
         rows, more = chapters.next_chapters(
             work, cursor, item['offset'], previous=chapters.Chapter(**item['previous']) if item['previous'] else None,
             last_path=item['lastPath'])
+        if tail:
+            _tail_page.clear()
+            if len(rows) == 1 and more == rows[0].url:
+                doc = _current.get((more, None))
+                if doc and doc[0].get('status') == 200 and not doc[0].get('next') and len(doc[1]) <= 1048576:
+                    _tail_page[domain, work.url, item['lastPath'], more] = (time.monotonic() + 90, doc)
         return dict(chapters=[asdict(c) for c in rows], more=asdict(more) if isinstance(more,chapters._LnmtlCatalog) else more)
     if action == 'chapter' and domain in chapters.SUPPORTED:
         chapter = chapters.Chapter(**item['chapter'])
@@ -386,6 +407,8 @@ def dispatch(item):
             result['ranks'] = {w['url']: web_sources.title_rank(w['title'],item['query'])
                                for w in result['works']}
         if _source:
+            if 'text' in result:
+                result['text']=mirrors.article_text(_source,result['text'],_mark)
             # PC 모듈의 최근 회차 캐시에서도 같은 보정 기록을 돌려준다.
             memo = (_source,item['chapter']['url'],item.get('page'),hash(result.get('text','')))
             if _notes:

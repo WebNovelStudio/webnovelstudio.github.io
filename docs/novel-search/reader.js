@@ -1,6 +1,6 @@
-import {read, translate} from './client.js?v=089-9';
-import {enqueue} from './downloads.js?v=089-9';
-import {catalog} from './catalog-088.js?v=089-9';
+import {read, translate} from './client.js?v=089-10';
+import {enqueue} from './downloads.js?v=089-10';
+import {catalog} from './catalog-088.js?v=089-10';
 
 const el = id => document.getElementById(id);
 let current;
@@ -112,6 +112,11 @@ export async function openBook(work, onSave, onAuthor) {
     book.summary = info.description || reply.work.summary || '';
     book.total = info.total;
     book.lastPath = info.last_path;
+    if (work.domain==='ixdzs.tw' && book.lastPath) {
+      // 이 출처만 공개 주소의 번호가 1부터 연속이라는 점을 엔진에서 검증한다.
+      const end = book.lastPath.match(/\/p([1-9]\d*)\.html$/);
+      if (end) book.total=Number(end[1]);
+    }
     // 목차 위에서는 원문 작품 소개로 이동한다. 파일 받기나 저장 대기열은 시작하지 않는다.
     const pageUrl=reply.bookPage || book.work.url;
     link('book-link',pageUrl,work.domain);
@@ -141,7 +146,7 @@ export async function openBook(work, onSave, onAuthor) {
     el('reader').hidden=false;
     el('toc').scrollTop=0;
     // 일부 출처는 다음 회차를 직접 열어야 목차가 늘어난다. 일반 목록만 자동 전개한다.
-    if (book.cursor && !info.notice && book.cursor!==book.rows.at(-1)?.url) await more(book,true);
+    if (book.cursor && !info.notice && book.cursor!==book.rows.at(-1)?.url) await more(book);
   } catch (e) {
     if (signal.aborted) return;
     if (!work.title) el('book-title').textContent='작품 주소 확인';
@@ -161,13 +166,37 @@ function counts(book) {
   el('from').max = el('to').max = book.rows.length;
 }
 
-// 목차 중복, 다른 작품으로의 이동, 표시된 마지막 회차 누락 시 전체 선택을 해제한다.
+function progress(book) {
+  return book.rows.length+(book.total ? ' / '+book.total : '')+'회 확인';
+}
+
+// 다음 목록이 이전 목록의 끝을 다시 싣는 경우만 허용한다. 새 페이지 전체를 검증한 뒤에만 추가한다.
+function newChapters(book, rows, cursor) {
+  const fail = () => { throw Error('목차가 반복되거나 앞쪽 회차와 일치하지 않습니다.'); };
+  if (!rows.length || new Set(rows.map(c=>c.id)).size!==rows.length ||
+      new Set(rows.map(c=>c.url)).size!==rows.length ||
+      (cursor && book.cursors.has(JSON.stringify(cursor)))) fail();
+  if (book.links.has(rows[0].url)) {
+    const start=book.rows.findIndex(c=>c.url===rows[0].url);
+    const length=book.rows.length-start;
+    if (length>=rows.length) fail();
+    for (let i=0;i<length;i++) {
+      const prev=book.rows[start+i], next=rows[i];
+      if (prev.id!==next.id || prev.url!==next.url || prev.title!==next.title) fail();
+    }
+    rows=rows.slice(length);
+  }
+  if (rows.some(c=>book.seen.has(c.id) || book.links.has(c.url))) fail();
+  return rows;
+}
+
+function sequential(book) {
+  return Boolean(book.cursor && book.cursor===book.rows.at(-1)?.url);
+}
+
 function append(book, info) {
-  const {chapters, more:cursor} = info;
-  const ids = new Set(chapters.map(c=>c.id));
-  if (new Set(chapters.map(c=>c.url)).size!==chapters.length || ids.size !== chapters.length || chapters.some(c=>book.seen.has(c.id) || book.links.has(c.url)) ||
-      (cursor && (!chapters.length || book.cursors.has(JSON.stringify(cursor)))))
-    throw Error('목차가 반복되어 다음 회차를 확인할 수 없습니다.');
+  const cursor=info.more;
+  const chapters=newChapters(book, info.chapters, cursor);
   const nodes = document.createDocumentFragment();
   for (const chapter of chapters) {
     const number = book.rows.length + 1;
@@ -195,7 +224,9 @@ function append(book, info) {
   if (cursor) book.cursors.add(JSON.stringify(cursor));
   book.complete = !cursor && info.complete!==false;
   book.status = info.notice || '';
-  if (cursor) book.status ||= '다음 목차를 확인할 수 있습니다.';
+  if (cursor) book.status ||= sequential(book) && book.lastPath
+    ? progress(book)+' · 이후 회차는 원문의 다음 링크를 따라 순서대로 확인합니다.'
+    : '다음 목차를 확인할 수 있습니다.';
   else if (book.total!=null && book.total!==book.rows.length) {
     book.complete=false;
     book.status='전체 '+book.total+'회 중 '+book.rows.length+'회 확인';
@@ -206,34 +237,40 @@ function append(book, info) {
   el('toc-status').textContent=book.status;
   el('more').hidden=!cursor;
   el('more').disabled=false;
-  el('more').textContent='목차 이어서 확인';
+  el('more').textContent=sequential(book) && book.lastPath ? '목차 끝까지 확인' : '목차 이어서 확인';
   counts(book);
 }
 
-async function more(book, auto=false) {
+async function more(book, requested=false) {
   if (book.loading) {book.loading.abort();return;}
+  if (!book.cursor) return;
   book.loading=new AbortController();
   const signal=AbortSignal.any([book.controller.signal,book.loading.signal]);
+  // 별도 회차를 열어야 하는 경로는 직접 선택하고 끝 주소가 확인된 경우에만 연속 진행한다.
+  const follow=requested && sequential(book) && book.lastPath;
   try {
     do {
-    el('more').textContent='목차 불러오기 중지';
-    el('toc-status').textContent='다음 목차를 불러오고 있습니다.';
-    const data=await read({action:'more',domain:book.work.domain,work:book.work,
-      previous:book.rows.at(-1) || null,cursor:book.cursor,offset:book.rows.length,lastPath:book.lastPath},signal,notice=>{
-      if (!signal.aborted) el('toc-status').textContent='다음 목차 확인 중 · '+notice;
-    });
-    signal.throwIfAborted();
-    append(book,data);
-    } while (auto && book.cursor && book.cursor!==book.rows.at(-1)?.url);
+      el('more').textContent='목차 불러오기 중지';
+      const notify=notice=>{
+        if (!signal.aborted) el('toc-status').textContent=progress(book)+' · '+notice;
+      };
+      notify('다음 목차를 불러오고 있습니다.');
+      const data=await read({action:'more',domain:book.work.domain,work:book.work,
+        previous:book.rows.at(-1) || null,cursor:book.cursor,offset:book.rows.length,lastPath:book.lastPath},
+        signal,notify);
+      signal.throwIfAborted();
+      append(book,data);
+    } while (book.cursor && (!sequential(book) || follow));
   } catch (error) {
     if (book.controller.signal.aborted) return;
-    el('toc-status').textContent=signal.aborted ? '목차 불러오기를 중지했습니다.' : error.message;
+    book.status=progress(book)+' · '+(signal.aborted ? '여기서 멈췄습니다.' : error.message);
+    el('toc-status').textContent=book.status;
     el('more').textContent=signal.aborted ? '목차 이어서 확인' : '목차 다시 시도';
   } finally {
     book.loading=null;
   }
 }
-el('more').onclick=()=>more(current,current.cursor!==current.rows.at(-1)?.url);
+el('more').onclick=()=>more(current,true);
 
 function select(first,last) {
   for (let n=first; n<=last; n++) {

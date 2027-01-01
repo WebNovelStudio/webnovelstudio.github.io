@@ -374,6 +374,38 @@ def _page_no(work,address,key):
     return int(match[1]) if match else 0
 
 
+def recent_tail(work, page, rows, offset):
+    """두 출처의 전체 회차 수·최신 목록·마지막 주소가 모두 일치할 때만 끝을 잇는다."""
+    if work.domain not in ('d8zw.com','xbiquge.info') or not rows:
+        return ()
+    counts={int(m[1]) for h in matching(page.root.nodes(),'h2')
+            if (m:=re.search(r'共\s*([1-9]\d{0,6})\s*章',plain_text(h)))}
+    if len(counts)!=1:
+        return ()
+    size=offset+len(rows)
+    needed=counts.pop()-size
+    box=locate(page,'div.book_list')
+    if not 1<=needed<=12 or not box:
+        return ()
+    # 최신 목록은 역순이다. 빈 번호를 추측해 URL을 만들지 않고 실제 링크만 사용한다.
+    recent=list(_links(box,work.url))
+    if len(recent)<needed or (len(recent)>needed and recent[needed]!=(rows[-1].url, rows[-1].title)):
+        return ()
+    part=list(reversed(recent[:needed]))
+    if part[-1][0]!=urljoin(work.url,page.meta('og:novel:latest_chapter_url') or ''):
+        return ()
+    def ordinal(url,title):
+        path=re.fullmatch(re.escape(work.url)+r'([1-9]\d{0,15})\.html',url)
+        label=re.match(r'^(?:第\s*)?([1-9]\d{0,6})(?:\s*章|\s|$)',title)
+        return (int(path[1]),int(label[1])) if path and label else (0,0)
+    start,number=ordinal(rows[-1].url,rows[-1].title)
+    if not start or number!=size:
+        return ()
+    if any(ordinal(u,t)!=(start+i,size+i) for i,(u,t) in enumerate(part,1)):
+        return ()
+    return tuple(cs._chapter(u,t,size+i) for i,(u,t) in enumerate(part,1))
+
+
 def _rows(work,page,address,key,offset=0,previous=None):
     domain=work.domain
     links=list(_catalog(work,page,address,key))
@@ -388,10 +420,20 @@ def _rows(work,page,address,key,offset=0,previous=None):
     more=''
     if ROUTES[domain].pages:
         n=_page_no(work,address,key)
-        for url,title in _links(page.root,address):
-            if title in ('下一页','下一頁','下页',str(n+1)) and _page_no(work,url,key)==n+1:
+        # 숫자·화살표·현지어 표기를 모두 지원하되, 동일 작품의 바로 다음 쪽 주소만 따른다.
+        later=False
+        for url,_ in _links(page.root,address):
+            target=_page_no(work,url,key)
+            if target==n+1:
                 more=url
                 break
+            if target>n+1:
+                later=True
+        if later and not more:
+            raise ValueError(f'{n+1}번째 목차 링크가 빠져 있습니다. 원문 목차를 확인하세요.')
+    if more and (tail:=recent_tail(work,page,items,offset)):
+        items.extend(tail)
+        more=''
     if domain=='m.hwtxt.com':
         count=re.search(r'目录共(\d+)章',plain_text(locate(page,'h1')))
         if count:
@@ -586,6 +628,46 @@ def _mobile_parts(page,base,n,text,confirm=None):
     return _mobile_ending(page,'\n'.join(parts).strip(),confirm),set()
 
 
+def article_text(domain, text, mark):
+    """공개 문서에 명시된 상·하단 쪽 번호로 같은 회차가 모두 이어졌는지 확인한다."""
+    if domain not in ARTICLES and domain not in ('xbiquge.info','bxwx9.org','ibiquku.com'):
+        return text
+    markers=list(re.finditer(r'(?m)^[ \t　]*第[（(]([1-9]\d?)/([1-9]\d?)[)）]页[ \t　]*$',text))
+    if not markers:
+        return text
+    total=int(markers[0][2])
+    if total>24 or len(markers)!=2*total:
+        raise ValueError('표시된 본문 쪽 수와 읽은 쪽 수가 다릅니다.')
+    parts=[]
+    end=0
+    for i in range(total):
+        first,last=markers[2*i:2*i+2]
+        part=text[first.end():last.start()].strip()
+        if (text[end:first.start()].strip() or not part or first.groups()!=last.groups()
+                or int(first[1])!=i+1 or int(first[2])!=total):
+            raise ValueError('회차의 본문 쪽 번호가 순서대로 이어지지 않습니다.')
+        parts.append(part)
+        end=last.end()
+    if text[end:].strip():
+        raise ValueError('마지막 쪽 표시 뒤에 다른 본문이 있습니다.')
+    if domain=='d8zw.com' and total>=2:
+        # 3쪽에 걸쳐 50문단이 8번씩 되풀이된 사례. 쪽 경계를 넘어 마지막까지 정확히
+        # 3번 이상 되풀이되는 긴 구간만 한 벌 남긴다. 일반 대사와 단일 문단 반복은 유지한다.
+        rows=[row for part in parts for row in part.splitlines() if row.strip()]
+        last_count=sum(bool(s.strip()) for s in parts[-1].splitlines())
+        for width in range(12,min(128,len(rows)//3)+1):
+            block=rows[-width:]
+            if block!=rows[-2*width:-width] or len(set(block))<10 or sum(map(len,block))<450:
+                continue
+            start=len(rows)-2*width
+            while start>=width and rows[start-width:start]==block:
+                start-=width
+            if start<len(rows)-last_count and len(rows)-start>=3*width:
+                mark('원문 끝의 반복 구간 정리 · 원문 대조 권장')
+                return '\n\n'.join(rows[:start+width])
+    return '\n\n'.join(parts)
+
+
 def _chapter_body(parts,domain):
     if domain!='m.hwtxt.com':
         return '\n\n'.join(parts)
@@ -628,6 +710,13 @@ def read_chapter(work,chapter,key,confirm=None):
         # 思兔阅读에서 목차와 본문에 똑같이 적힌 (2/2)는 독립 회차의 부제일 수 있다.
         # 실제로 이어 읽을 쪽이 있거나 제목이 다르면 아래의 순서·주소 검증을 그대로 거친다.
         targets={a for a,t in _links(page.root,url) if t in ('下一页','下一頁','下页','下頁')}
+        if d in ARTICLES:
+            # ‘다음 장’으로 표시해도 같은 회차의 _2.html 등으로 이어지는 경우가 있다.
+            # 다른 회차, 작품 소개, 번호가 건너뛴 페이지는 이어 붙이지 않는다.
+            next_link=page.find(id='next')
+            target=urljoin(url,next_link.attrs.get('href') or '') if next_link else ''
+            if target.startswith(base.removesuffix('.html')+'_'):
+                targets.add(target)
         if count and not (d=='sto66.com' and n==1 and not targets and heading==ss.normalized(chapter.title)):
             total=total or int(count[2])
             if int(count[1])!=n or int(count[2])!=total or n>total:

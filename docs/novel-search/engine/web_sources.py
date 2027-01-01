@@ -234,9 +234,8 @@ def _text(page, domain):
             article.children = [item for child in article.children for item in (
                 [Element('p',{},[line]) for line in child.splitlines()] if isinstance(child,str) else [child])]
     title, text = _chapter_text(page, domain)
-    if domain in ARTICLES:
-        text = re.sub(r'^第[（(]\d+/\d+[)）]页\s*|\s*第[（(]\d+/\d+[)）]页$', '', text).strip()
-    elif domain == 'xiaoshuo.com.tw':
+    # 숫자로 표시한 본문 쪽 번호는 모든 쪽을 이은 뒤 mirror_reader.article_text가 검증한다.
+    if domain == 'xiaoshuo.com.tw':
         text = re.sub(r'^一秒記住【棉花糖小說網[^】\n]{0,80}】，為您提供精彩小說閱讀。\s*', '', text)
     elif domain == 'ixunshu.net':
         text = re.sub(r'\n+爱寻书为广大书友们提供好看的网络小说全文免费在线阅读，[^\n]*\s+'

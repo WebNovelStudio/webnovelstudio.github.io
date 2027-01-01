@@ -1,4 +1,4 @@
-import {catalog} from './catalog-088.js?v=089-9';
+import {catalog} from './catalog-088.js?v=089-10';
 // 배포 시 connect.mjs가 지정한 한 곳에만 전송한다. 주소를 검색어에서 읽지 않는다.
 export const local = ['localhost','127.0.0.1'].includes(location.hostname);
 const base = local ? location.origin : document.querySelector('meta[name="search-api"]').content;
@@ -130,8 +130,8 @@ async function fetchDocument(request, task) {
   const meta = {...request};
   // 읽기 전용 요청만 복구한다. 폼 전송, 인증·사람 확인 거절, 작가 부가 조회는 반복하지 않는다.
   const chapter = task.item.action === 'chapter' && !robots;
-  const toc = ['open','more'].includes(task.item.action);
-  const retries = request.form || request.verifyEnding || task.item.action==='author' ? [] : chapter ? [5,10,20] : toc ? [3,6] : [3];
+  const tocRetries = task.item.action==='more' ? [3,6,12] : task.item.action==='open' ? [3,6] : [3];
+  const retries = request.form || request.verifyEnding || task.item.action==='author' ? [] : chapter ? [5,10,20] : tocRetries;
   for (let attempt = 0;;attempt++) {
     signal.throwIfAborted();
     // 요청 간격은 동일 출처의 미리보기와 저장 작업 전체가 공유한다.
@@ -141,9 +141,13 @@ async function fetchDocument(request, task) {
       const wait = Math.max(nextCanvas,state.until,state.last+1000*Math.max(state.manual,state.minimum))-Date.now();
       if (wait <= 0) break;
       notify?.((attempt ? '재시도 ' + attempt + '/' + retries.length + ' · ' : '') + Math.ceil(wait/1000)+'초 대기');
-      await delay(wait, signal, state);
+      await delay(task.item.action==='more' ? Math.min(wait,1000) : wait, signal, state);
     }
     if (!robots) state.last = Date.now();
+    const started = Date.now();
+    const ticker = task.item.action==='more' && notify ? setInterval(()=>{
+      if (!signal.aborted) notify('응답 대기 '+Math.floor((Date.now()-started)/1000)+'초');
+    }, 1000) : null;
     try {
       if (!attempt && request.site === 'syosetu.com' && !robots && !request.form) {
         const direct = narouDocument(new URL(request.url),signal);
@@ -176,6 +180,8 @@ async function fetchDocument(request, task) {
       signal.throwIfAborted();
       meta.status = 503;
       meta.error = '서버 연결을 확인하세요.';
+    } finally {
+      if (ticker!==null) clearInterval(ticker);
     }
     if (attempt >= retries.length) break;
     // 장애 후 여러 사용자의 재요청이 한꺼번에 몰리지 않도록 작은 시간차를 더한다.
@@ -189,7 +195,7 @@ let recognizer, idleTimer, pendingOCR=Promise.resolve();
 function recognize(bytes,language,signal) {
   signal.throwIfAborted();
   clearTimeout(idleTimer);
-  recognizer ||= new Worker(new URL('./engine/ocr/recognize.js?v=089-9',import.meta.url));
+  recognizer ||= new Worker(new URL('./engine/ocr/recognize.js?v=089-10',import.meta.url));
   return new Promise(resolve=>{
     const timer=setTimeout(stop,45000);
     function stop(){finish('',true);}
@@ -258,7 +264,7 @@ async function receive({data}) {
 // 워커는 최초 입력 때 한 번만 준비해 제목을 입력하는 동안 초기화 시간을 줄인다.
 export function prepareSearch() {
   if (connected && !engine) {
-    engine = new Worker(new URL('./engine/runner.js?v=089-9',import.meta.url));
+    engine = new Worker(new URL('./engine/runner.js?v=089-10',import.meta.url));
     engine.onmessage = receive;
     engine.onerror = () => {
       for (const task of tasks.values()) task.finish(null,Error('검색 엔진 파일을 확인하세요.'));

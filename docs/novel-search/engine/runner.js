@@ -5,10 +5,10 @@ async function init() {
   self.traditional = OpenCC.Converter({from:'cn',to:'tw'});
   const [py, archive, bridge, sources, estar, routes, mirrors, recovery, bylines] = await Promise.all([
     loadPyodide({indexURL:new URL('./', self.location.href).href}),
-    fetch('mod-088.zip'), fetch('bridge.py?v=089-9'),
-    fetch('web_sources.py?v=089-9'), fetch('estar.py?v=089-9'),
-    fetch('mirror_routes.py?v=089-9'), fetch('mirror_reader.py?v=089-9'), fetch('text_recovery.py?v=089-9'),
-    fetch('bylines.py?v=089-9')
+    fetch('mod-088.zip'), fetch('bridge.py?v=089-10'),
+    fetch('web_sources.py?v=089-10'), fetch('estar.py?v=089-10'),
+    fetch('mirror_routes.py?v=089-10'), fetch('mirror_reader.py?v=089-10'), fetch('text_recovery.py?v=089-10'),
+    fetch('bylines.py?v=089-10')
   ]);
   if (![archive, bridge, sources, estar, routes, mirrors, recovery, bylines].every(r=>r.ok)) throw Error('검색 엔진 파일을 읽을 수 없습니다.');
   py.unpackArchive(new Uint8Array(await archive.arrayBuffer()), 'zip');

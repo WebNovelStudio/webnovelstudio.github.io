@@ -1,9 +1,9 @@
 // 기존 링크 전용 목록이 브라우저에 남아 있어도 검색 경로가 포함된 목록을 읽는다.
-import {catalog} from './catalog-088.js?v=089-9';
+import {catalog} from './catalog-088.js?v=089-10';
 
-import {connected, local, read, quotaWait, prepareSearch} from './client.js?v=089-9';
-import {openBook, closeBook, showPane, syncBookAuthor} from './reader.js?v=089-9';
-import {initQueue} from './downloads.js?v=089-9';
+import {connected, local, read, quotaWait, prepareSearch} from './client.js?v=089-10';
+import {openBook, closeBook, showPane, syncBookAuthor} from './reader.js?v=089-10';
+import {initQueue} from './downloads.js?v=089-10';
 
 const pageSize = 20;
 const byId = id => document.getElementById(id);
@@ -782,11 +782,17 @@ function receipt(site, text, kind='manual') {
 // 출처 수, 발견 건수, Worker 허용 목록에는 포함하지 않는다.
 function manualLookups(title,region) {
   const mode=scope.value;
-  const chinese=mode==='' || mode==='lang-zh' || (mode==='auto' && region==='중어권');
-  const vietnamese=mode==='' || mode==='lang-vi' || (mode==='auto' && region==='베트남권');
+  const include=lang=>mode==='' || mode===lang || (mode==='auto' && region===regions.get(lang));
   const sources=[];
-  if (chinese) sources.push(['소설543','小說543','novel543.com']);
-  if (vietnamese) sources.push(['위키CV','WikiCV','wikicv.org'],['엑스쭈옌','XTruyen','xtruyen.vn']);
+  if (include('lang-zh')) sources.push(
+    ['소설543','小說543','novel543.com'], ['전본소설망 간체','全本小说网','www.quanben.io'],
+    ['전본소설망 번체','全本小說網','big5.quanben.io'], ['반하소설','半夏小說','www.xbanxia.cc'],
+    ['69서바','69书吧','www.69shuba.com'], ['필취각중문망','笔趣阁中文网','xbiquge.cc']);
+  if (include('lang-vi')) sources.push(['위키CV','WikiCV','wikicv.org'],['엑스쭈옌','XTruyen','xtruyen.vn']);
+  if (include('lang-en')) sources.push(
+    ['팬엠티엘','FanMTL','www.fanmtl.com'], ['팬픽션','FanFiction','www.fanfiction.net'],
+    ['코브노블','CoveNovel','covenovel.com']);
+  if (include('lang-ja')) sources.push(['하멜른','ハーメルン','syosetu.org']);
   const other=byId('other-sources');
   other.hidden=!sources.length;
   other.querySelector('div').replaceChildren(...sources.map(([name,native,id])=>{
